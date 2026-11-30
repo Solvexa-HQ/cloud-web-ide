@@ -12,7 +12,7 @@
 
 ### 주요 기능 상세
 - **다중 언어 코드 실행 (AWS EC2 샌드박스 연동)**
-  - Python 3.11, Node.js 20 (JavaScript), C++ (GCC) 3종 언어의 문법 하이라이팅(CodeMirror 6)과 언어별 기본 템플릿 코드를 제공합니다.
+  - **Python 3.11, Java 17 (OpenJDK), C++ (GCC), Kotlin 1.9** 총 4종 언어의 문법 하이라이팅(CodeMirror 6)과 언어별 기본 템플릿 코드를 제공합니다.
   - 실행 요청 시 AWS EC2 백엔드 컨테이너 샌드박스(`/api/execute`)에서 격리 실행된 표준 출력/에러 결과를 실시간 콘솔에 표시합니다.
 - **사용자 인증 및 실행 권한 제어 (Supabase Auth)**
   - GitHub OAuth 소셜 로그인을 지원합니다.
@@ -33,7 +33,7 @@
 | 분류 | 기술 및 라이브러리 | 상세 역할 |
 | :--- | :--- | :--- |
 | **Frontend Core** | React 19, Vite 8 | 컴포넌트 상태 관리 및 고속 번들링 빌드 |
-| **Code Editor** | CodeMirror 6 (`@uiw/react-codemirror`) | Python/JS/C++ 문법 하이라이팅, One Dark 테마, `Mod-Enter` 단축키 바인딩 |
+| **Code Editor** | CodeMirror 6 (`@uiw/react-codemirror`) | Python/Java/C++/Kotlin 문법 하이라이팅, One Dark 테마, `Mod-Enter` 단축키 바인딩 |
 | **Styling & Icons** | Tailwind CSS v4, Lucide React | 모바일/태블릿/데스크톱 반응형 레이아웃 및 아이콘 UI |
 | **Auth & Database** | Supabase (`@supabase/supabase-js`) | GitHub OAuth 사용자 인증 및 `snippets` 테이블 CRUD |
 | **Execution Backend** | AWS EC2 + DuckDNS (DDNS) | 원격 코드 실행 컨테이너 샌드박스 API 및 유동 퍼블릭 IP 도메인 자동 매핑 |
@@ -117,7 +117,7 @@ npm run dev
 
 > 각 버전의 수정 전/후 상세 비교와 설정 코드는 **[`docs/CHANGELOG.md`](./docs/CHANGELOG.md)** 에서 확인하실 수 있습니다.
 
-- **v1.5 (현재 버전)**: 데이터베이스 정규화(1NF~3NF) 및 보안 격리 개편 (`profiles`, `languages`, `code_files`, `code_contents` 4개 테이블 분리, ERD 구조도 및 `supabase/schema.sql` 추가, 덮어쓰기/삭제 지원)
+- **v1.5 (현재 버전)**: 지원 언어 4종(**Python 3.11, Java 17, C++ (GCC), Kotlin 1.9**) 개편 및 EC2 JVM 샌드박스 추가, 데이터베이스 정규화(1NF~3NF) 및 보안 격리 개편 (`profiles`, `languages`, `code_files`, `code_contents` 4개 테이블 분리, ERD 구조도 및 `supabase/schema.sql` 추가, 덮어쓰기/삭제 지원)
 - **v1.4**: `Solvexa-HQ` 그룹 레포지토리 전환, `.env.example` 추가, `docs/` 폴더 기반 상세 가이드 모듈화 및 Supabase 24시간 Keep-Alive 스케줄러 추가
 - **v1.3**: AWS S3 배포용 프로덕션 빌드(`dist/`) 구성, GitHub Actions 자동 배포(`.github/workflows/deploy.yml`), CloudFront 24시간 캐시/무효화 가이드 및 과거 Git 히스토리 보안 클린업
 - **v1.2**: `App.jsx` 내 EC2 백엔드 주소를 `.env`(`VITE_API_BASE_URL`)로 분리하여 은폐, EC2 재시작 시 유동 퍼블릭 IP 변경에 대응하는 DuckDNS(`~/duckdns.sh`, `crontab`) 자동 갱신 적용

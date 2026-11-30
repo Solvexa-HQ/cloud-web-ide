@@ -26,7 +26,7 @@ flowchart TD
 
     subgraph AWS_Backend["코드 실행 샌드박스 계층"]
         DDNS["DuckDNS (DDNS)\n(EC2 유동 퍼블릭 IP 도메인 자동 매핑)"]
-        EC2["AWS EC2 인스턴스\n(Python 3.11 / Node.js 20 / C++ GCC 격리 컨테이너)"]
+        EC2["AWS EC2 인스턴스\n(Python 3.11 / Java 17 / C++ GCC / Kotlin 1.9 격리 컨테이너)"]
     end
 
     GH -->|"1. main 브랜치 Push"| GHA

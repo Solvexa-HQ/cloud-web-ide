@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
-import { javascript } from '@codemirror/lang-javascript';
+import { java } from '@codemirror/lang-java';
 import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorSelection, Prec } from '@codemirror/state';
@@ -12,11 +12,12 @@ import { supabase } from './supabaseClient';
 // 환경 변수(.env)에서 AWS EC2 코드 실행 백엔드 서버 주소 로드
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
-// 언어별 기본 템플릿 코드
+// 언어별 기본 템플릿 코드 (Python, Java, C++, Kotlin)
 const DEFAULT_CODE = {
   python: `# Cloud Web IDE (Python 3.11)\nfor i in range(1, 4):\n    print(f"Hello Universal IDE #{i}")\n`,
-  javascript: `// Cloud Web IDE (Node.js 20)\nconst envs = ['Mobile', 'Tablet', 'Desktop PC'];\nenvs.forEach(env => console.log(\`Optimized for \${env}\`));\n`,
-  cpp: `// Cloud Web IDE (C++ GCC)\n#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Cross-Platform Cloud IDE Running!" << endl;\n    return 0;\n}\n`
+  java: `// Cloud Web IDE (Java 17 - 클래스명은 Main으로 유지해주세요)\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello Cloud Web IDE from Java 17!");\n    }\n}\n`,
+  cpp: `// Cloud Web IDE (C++ GCC)\n#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Cross-Platform Cloud IDE Running!" << endl;\n    return 0;\n}\n`,
+  kotlin: `// Cloud Web IDE (Kotlin 1.9)\nfun main() {\n    val envs = listOf("Mobile", "Tablet", "Desktop PC")\n    envs.forEach { env -> println("Kotlin optimized for $env") }\n}\n`
 };
 
 // 모바일/태블릿 환경을 위한 빠른 특수문자 입력 및 커서 이동 버튼 설정
@@ -231,9 +232,9 @@ export default function App() {
     setIsConsoleOpen(true);
     setOutput('컨테이너 샌드박스에서 실행 중...');
 
-    // EC2 서버가 꺼져 있을 때 무한 대기를 방지하기 위한 7초 타임아웃 설정
+    // EC2 서버가 꺼져 있을 때 무한 대기를 방지하기 위한 타임아웃 설정 (Java/Kotlin 컴파일 시간을 고려해 15초 적용)
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 7000);
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/execute`, {
@@ -294,7 +295,7 @@ export default function App() {
 
   // CodeMirror 언어 문법 하이라이팅 및 단축키(Ctrl/Cmd + Enter) 확장 설정
   const getExtensions = () => {
-    const langExt = language === 'python' ? python() : language === 'javascript' ? javascript() : cpp();
+    const langExt = language === 'python' ? python() : language === 'cpp' ? cpp() : java();
     const runShortcut = Prec.highest(keymap.of([{ key: 'Mod-Enter', run: () => { handleExecute(); return true; } }]));
     return [langExt, runShortcut];
   };
@@ -329,8 +330,9 @@ export default function App() {
             className="ml-1 md:ml-3 bg-slate-800 text-xs md:text-sm text-slate-200 px-2.5 py-1.5 rounded border border-slate-700 focus:outline-none focus:border-indigo-500"
           >
             <option value="python">Python 3.11</option>
-            <option value="javascript">Node.js 20</option>
+            <option value="java">Java 17</option>
             <option value="cpp">C++ (GCC)</option>
+            <option value="kotlin">Kotlin 1.9</option>
           </select>
           <input
             type="text"

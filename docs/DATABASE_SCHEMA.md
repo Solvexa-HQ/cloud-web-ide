@@ -49,10 +49,10 @@ erDiagram
     }
 
     LANGUAGES {
-        text id PK "언어 코드 (python, javascript, cpp)"
-        text display_name "표시명 (Python 3.11 등)"
+        text id PK "언어 코드 (python, java, cpp, kotlin)"
+        text display_name "표시명 (Python 3.11, Java 17 등)"
         text runtime_version "컨테이너 런타임 버전"
-        text file_extension "파일 확장자 (.py, .js, .cpp)"
+        text file_extension "파일 확장자 (.py, .java, .cpp, .kt)"
         boolean is_active "활성화 여부"
     }
 

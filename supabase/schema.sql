@@ -6,21 +6,32 @@
 
 -- 1. 지원 프로그래밍 언어 마스터 테이블 (제3정규형: 언어 속성 중복 제거 및 도메인 무결성 보장)
 CREATE TABLE IF NOT EXISTS public.languages (
-    id TEXT PRIMARY KEY,                      -- 언어 식별자 ('python', 'javascript', 'cpp')
-    display_name TEXT NOT NULL,               -- UI 표시 이름 ('Python 3.11', 'Node.js 20', 'C++ (GCC)')
+    id TEXT PRIMARY KEY,                      -- 언어 식별자 ('python', 'java', 'cpp', 'kotlin')
+    display_name TEXT NOT NULL,               -- UI 표시 이름 ('Python 3.11', 'Java 17', 'C++ (GCC)', 'Kotlin 1.9')
     runtime_version TEXT NOT NULL,            -- 실행 컨테이너 런타임 버전
-    file_extension TEXT NOT NULL,             -- 기본 파일 확장자 ('.py', '.js', '.cpp')
+    file_extension TEXT NOT NULL,             -- 기본 파일 확장자 ('.py', '.java', '.cpp', '.kt')
     is_active BOOLEAN NOT NULL DEFAULT true,  -- 활성화 여부
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 기본 지원 언어 시드 데이터 삽입 (중복 시 무시)
-INSERT INTO public.languages (id, display_name, runtime_version, file_extension)
+-- 기본 지원 언어 4종(Python, Java, C++, Kotlin) 시드 데이터 삽입 및 갱신
+INSERT INTO public.languages (id, display_name, runtime_version, file_extension, is_active)
 VALUES
-    ('python', 'Python 3.11', '3.11', '.py'),
-    ('javascript', 'Node.js 20', '20.x', '.js'),
-    ('cpp', 'C++ (GCC)', 'GCC 13', '.cpp')
-ON CONFLICT (id) DO NOTHING;
+    ('python', 'Python 3.11', '3.11', '.py', true),
+    ('java', 'Java 17', 'OpenJDK 17', '.java', true),
+    ('cpp', 'C++ (GCC)', 'GCC 13', '.cpp', true),
+    ('kotlin', 'Kotlin 1.9', '1.9.24 (JVM 17)', '.kt', true)
+ON CONFLICT (id) DO UPDATE
+SET
+    display_name = EXCLUDED.display_name,
+    runtime_version = EXCLUDED.runtime_version,
+    file_extension = EXCLUDED.file_extension,
+    is_active = EXCLUDED.is_active;
+
+-- 기존 javascript 파일이 없다면 javascript 언어 행 비활성화 또는 정리
+DELETE FROM public.languages
+WHERE id = 'javascript'
+  AND NOT EXISTS (SELECT 1 FROM public.code_files WHERE language_id = 'javascript');
 
 
 -- 2. 사용자 프로필 테이블 (인증 계정 auth.users와 코드 데이터 간의 결합도 분리 및 개인정보 격리)

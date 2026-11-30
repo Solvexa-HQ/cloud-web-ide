@@ -29,6 +29,11 @@
 4. **데이터베이스 ERD 구조도 및 마이그레이션 가이드 문서화 (`docs/DATABASE_SCHEMA.md`)**
    - Mermaid `erDiagram` 기반 정규화 DB 구조도 및 전/후 비교 아키텍처 다이어그램을 작성하고 메인 `README.md` 및 그룹 허브 레포지토리에 반영.
 
+5. **지원 프로그래밍 언어 4종(Python 3.11, Java 17, C++ GCC, Kotlin 1.9) 개편 및 EC2 JVM 샌드박스 구축**
+   - 기존 Node.js(JavaScript)를 제외하고 코딩 테스트 및 알고리즘 학습 핵심 언어인 **Java 17 (OpenJDK)**과 **Kotlin 1.9**를 추가하여 총 4개 언어 체제로 개편.
+   - AWS EC2 서버에 `eclipse-temurin:17-jdk-alpine` 및 `kotlin-compiler-1.9.24` 기반의 전용 격리 이미지(`ide-jvm-sandbox:latest`)를 빌드하고, 빠른 컴파일을 위한 C1 JIT 최적화 플래그(`-XX:TieredStopAtLevel=1`) 및 컨테이너 리소스 제한 적용.
+   - 프론트엔드에 `@codemirror/lang-java` 문법 하이라이팅 추가 및 `supabase/schema.sql`의 `languages` 마스터 테이블 시드 데이터를 4개 언어로 업데이트.
+
 ---
 
 ## v1.4
