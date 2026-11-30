@@ -6,7 +6,7 @@ import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorSelection, Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
-import { Play, Terminal, ChevronDown, ChevronUp, Loader2, Code2, Keyboard, Save, FolderOpen, LogOut, LogIn } from 'lucide-react';
+import { Play, Terminal, ChevronDown, ChevronUp, Loader2, Code2, Keyboard, Save, FolderOpen, LogOut, LogIn, Trash2 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 
 // 환경 변수(.env)에서 AWS EC2 코드 실행 백엔드 서버 주소 로드
@@ -49,7 +49,7 @@ export default function App() {
   const [showSymbolBar, setShowSymbolBar] = useState(true);
   const [viewportHeight, setViewportHeight] = useState(window.innerHeight);
 
-  // 사용자 인증 및 클라우드 코드 스니펫 상태 관리
+  // 사용자 인증 및 정규화된 클라우드 코드 파일 목록 상태 관리
   const [user, setUser] = useState(null);
   const [snippets, setSnippets] = useState([]);
   const [title, setTitle] = useState('main_script');
@@ -58,31 +58,81 @@ export default function App() {
   // CodeMirror 에디터 인스턴스 참조
   const editorViewRef = useRef(null);
 
-  // Supabase DB에서 로그인한 사용자의 저장된 코드 목록 조회
+  // 로그인한 사용자의 프로필(profiles) 레코드 동기화
+  const ensureUserProfile = useCallback(async (sessionUser) => {
+    if (!sessionUser) return;
+    const username =
+      sessionUser.user_metadata?.user_name ||
+      sessionUser.user_metadata?.name ||
+      'developer';
+    const avatarUrl = sessionUser.user_metadata?.avatar_url || null;
+
+    await supabase.from('profiles').upsert(
+      {
+        id: sessionUser.id,
+        username,
+        avatar_url: avatarUrl,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+  }, []);
+
+  // 정규화된 code_files 테이블에서 메타데이터 목록만 조회 (코드 본문 대량 노출 방지)
   const fetchSnippets = useCallback(async (userId) => {
     const { data, error } = await supabase
+      .from('code_files')
+      .select('id, title, language_id, updated_at')
+      .eq('owner_id', userId)
+      .order('updated_at', { ascending: false });
+
+    if (!error && data) {
+      setSnippets(
+        data.map((item) => ({
+          id: item.id,
+          title: item.title,
+          language: item.language_id,
+          updated_at: item.updated_at,
+        }))
+      );
+      return;
+    }
+
+    // 만약 아직 Supabase에 정규화 SQL(schema.sql)이 적용되기 전이라면 기존 snippets 테이블로 폴백
+    const fallback = await supabase
       .from('snippets')
-      .select('*')
+      .select('id, title, language, code, updated_at')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false });
-    if (!error && data) setSnippets(data);
+    if (!fallback.error && fallback.data) {
+      setSnippets(fallback.data);
+    }
   }, []);
 
   // 초기 세션 확인 및 인증 상태 변경 구독
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      if (session?.user) fetchSnippets(session.user.id);
+      const currentUser = session?.user ?? null;
+      setUser(currentUser);
+      if (currentUser) {
+        ensureUserProfile(currentUser);
+        fetchSnippets(currentUser.id);
+      }
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      if (session?.user) fetchSnippets(session.user.id);
-      else setSnippets([]);
+      const currentUser = session?.user ?? null;
+      setUser(currentUser);
+      if (currentUser) {
+        ensureUserProfile(currentUser);
+        fetchSnippets(currentUser.id);
+      } else {
+        setSnippets([]);
+      }
     });
 
     return () => subscription.unsubscribe();
-  }, [fetchSnippets]);
+  }, [ensureUserProfile, fetchSnippets]);
 
   // GitHub OAuth 로그인 처리
   const handleLogin = async () => {
@@ -94,7 +144,7 @@ export default function App() {
     await supabase.auth.signOut();
   };
 
-  // 작성 중인 코드를 Supabase 클라우드에 저장
+  // 정규화된 구조(code_files 메타데이터 + code_contents 코드 본문)로 클라우드 저장 (동일 파일명 덮어쓰기 지원)
   const handleSaveToCloud = async () => {
     if (!user) {
       alert('로그인이 필요합니다!');
@@ -102,20 +152,99 @@ export default function App() {
       return;
     }
 
-    const { error } = await supabase.from('snippets').insert({
+    const cleanTitle = title.trim() || 'main_script';
+    const nowIso = new Date().toISOString();
+
+    await ensureUserProfile(user);
+
+    // 1단계: code_files 테이블에 파일 메타데이터 Upsert (동일 파일명+언어 중복 생성 방지)
+    const { data: fileRow, error: fileError } = await supabase
+      .from('code_files')
+      .upsert(
+        {
+          owner_id: user.id,
+          title: cleanTitle,
+          language_id: language,
+          updated_at: nowIso,
+        },
+        { onConflict: 'owner_id,title,language_id' }
+      )
+      .select('id')
+      .single();
+
+    if (!fileError && fileRow) {
+      // 2단계: 격리된 code_contents 테이블에 실제 소스 코드 본문 Upsert
+      const { error: contentError } = await supabase
+        .from('code_contents')
+        .upsert(
+          {
+            file_id: fileRow.id,
+            code: code,
+            updated_at: nowIso,
+          },
+          { onConflict: 'file_id' }
+        );
+
+      if (contentError) {
+        alert(`코드 본문 저장 실패: ${contentError.message}`);
+      } else {
+        alert('클라우드에 코드가 안전하게 저장되었습니다!');
+        fetchSnippets(user.id);
+      }
+      return;
+    }
+
+    // 스키마 마이그레이션 전 환경일 경우 기존 snippets 테이블에 저장 폴백
+    const { error: legacyError } = await supabase.from('snippets').insert({
       user_id: user.id,
-      title: title,
+      title: cleanTitle,
       language: language,
       code: code,
-      updated_at: new Date()
+      updated_at: nowIso,
     });
 
-    if (error) {
-      alert(`저장 실패: ${error.message}`);
+    if (legacyError) {
+      alert(`저장 실패: ${legacyError.message}`);
     } else {
       alert('클라우드에 코드가 성공적으로 저장되었습니다!');
       fetchSnippets(user.id);
     }
+  };
+
+  // 목록에서 특정 파일 선택 시 격리된 code_contents 테이블에서 단건 코드 원문 로드
+  const handleSelectSnippet = async (item) => {
+    setTitle(item.title);
+    setLanguage(item.language);
+
+    const { data, error } = await supabase
+      .from('code_contents')
+      .select('code')
+      .eq('file_id', item.id)
+      .single();
+
+    if (!error && data) {
+      setCode(data.code);
+    } else if (typeof item.code === 'string') {
+      setCode(item.code);
+    }
+    setIsModalOpen(false);
+  };
+
+  // 저장된 코드 파일 삭제 (ON DELETE CASCADE로 code_contents도 함께 삭제됨)
+  const handleDeleteSnippet = async (e, fileId) => {
+    e.stopPropagation();
+    if (!user) return;
+
+    const { error } = await supabase
+      .from('code_files')
+      .delete()
+      .eq('id', fileId)
+      .eq('owner_id', user.id);
+
+    if (error) {
+      await supabase.from('snippets').delete().eq('id', fileId).eq('user_id', user.id);
+    }
+    fetchSnippets(user.id);
   };
 
   // AWS EC2 컨테이너 샌드박스 서버로 코드 실행 요청 전송
@@ -321,7 +450,7 @@ export default function App() {
         </section>
       </div>
 
-      {/* 클라우드 저장 코드 목록 불러오기 모달 */}
+      {/* 클라우드 저장 코드 목록 불러오기 모달 (메타데이터만 표시 후 클릭 시 원문 단건 로드) */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-xl w-full max-w-md max-h-[80vh] flex flex-col overflow-hidden shadow-2xl">
@@ -334,12 +463,23 @@ export default function App() {
                 <p className="text-xs text-slate-500 text-center py-6">저장된 코드가 없습니다.</p>
               ) : (
                 snippets.map((item) => (
-                  <div key={item.id} onClick={() => { setTitle(item.title); setLanguage(item.language); setCode(item.code); setIsModalOpen(false); }} className="p-3 bg-slate-800/60 hover:bg-slate-800 rounded-lg border border-slate-700/50 cursor-pointer transition">
-                    <div className="flex justify-between items-center mb-1">
-                      <span className="font-semibold text-xs text-indigo-300">{item.title}</span>
-                      <span className="text-[10px] bg-slate-900 text-slate-400 px-2 py-0.5 rounded">{item.language}</span>
+                  <div key={item.id} onClick={() => handleSelectSnippet(item)} className="p-3 bg-slate-800/60 hover:bg-slate-800 rounded-lg border border-slate-700/50 cursor-pointer transition flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-semibold text-xs text-indigo-300 truncate">{item.title}</span>
+                        <span className="text-[10px] bg-slate-900 text-slate-400 px-2 py-0.5 rounded shrink-0">{item.language}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {item.updated_at ? `수정: ${new Date(item.updated_at).toLocaleString('ko-KR')}` : '클릭하여 코드 불러오기'}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-slate-400 truncate font-mono">{item.code}</p>
+                    <button
+                      onClick={(e) => handleDeleteSnippet(e, item.id)}
+                      title="파일 삭제"
+                      className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-900/60 rounded transition cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 ))
               )}

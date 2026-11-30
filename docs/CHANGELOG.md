@@ -6,7 +6,32 @@
 
 ---
 
-## v1.4 (현재 버전)
+## v1.5 (현재 버전)
+기존 **v1.4** 기준 **데이터베이스 정규화(1NF~3NF), 사용자 프로필 및 코드 본문 보안 격리(수직 분할 + RLS), 그리고 ERD 구조도 문서화(`docs/DATABASE_SCHEMA.md`)**가 반영되었습니다.
+
+1. **기존 `snippets` 단일 테이블의 정규화 위배 및 보안 위협 해결**
+   - **문제 배경**:
+     - 기존에는 사용자 식별자(`user_id`), 파일명(`title`), 언어 문자열(`language`), 대용량 소스 코드 본문(`code`)이 단일 테이블에 모두 혼재되어 있었음.
+     - 이로 인해 ① 동일 파일명 저장 시 수정(Update)되지 않고 중복 행이 무한 생성되는 이상 현상(Anomaly), ② 언어 속성 중복 텍스트 저장(3NF 위배), ③ 파일 목록만 조회할 때도 사용자의 모든 소스 코드 원문 전체가 네트워크 페이로드로 노출되는 보안 위협이 존재했음.
+   - **해결 방법 (4개 정규화 테이블로 분리 및 `supabase/schema.sql` 작성)**:
+     - **`profiles`**: `auth.users`와 1:1 매핑되는 사용자 프로필 전용 테이블 분리 (OAuth 가입 시 Trigger 자동 생성).
+     - **`languages`**: 지원 언어(`python`, `javascript`, `cpp`) 마스터 테이블 분리로 제3정규형(3NF) 및 참조 무결성(FK) 확보.
+     - **`code_files`**: 파일 목록 조회용 경량 메타데이터(`id`, `owner_id`, `language_id`, `title`, `updated_at`) 테이블 분리 및 `UNIQUE(owner_id, title, language_id)` 제약 조건을 통한 동일 파일 덮어쓰기(Upsert) 보장.
+     - **`code_contents`**: 실제 소스 코드 원문(`code`)을 `code_files`와 1:1(`file_id` PK/FK, `ON DELETE CASCADE`)로 물리적 수직 분할하여, 목록 조회 시 코드가 노출되지 않고 특정 파일 선택 시에만 단건 로드되도록 격리.
+
+2. **계층별 Row Level Security (RLS) 보안 정책 및 Keep-Alive 핑 보안 강화**
+   - `profiles`, `code_files`, `code_contents` 모두 소유자(`auth.uid()`)만 조회·수정·삭제할 수 있도록 엄격한 RLS 정책 적용.
+   - `.github/workflows/supabase-keepalive.yml`의 24시간 주기 DB 핑 대상 테이블을 사용자 코드 테이블에서 공개 읽기 전용 마스터 테이블인 `languages`로 변경하여 보안성 강화.
+
+3. **프론트엔드(`src/App.jsx`) 정규화 스키마 연동 및 파일 삭제 기능 추가**
+   - 파일 저장 시 `code_files`(메타데이터) + `code_contents`(코드 원문) 2단계 Upsert 적용 및 목록 모달 내 파일 삭제(`Trash2` 버튼) 기능 추가 (스키마 적용 전 환경을 위한 하위 호환 폴백 포함).
+
+4. **데이터베이스 ERD 구조도 및 마이그레이션 가이드 문서화 (`docs/DATABASE_SCHEMA.md`)**
+   - Mermaid `erDiagram` 기반 정규화 DB 구조도 및 전/후 비교 아키텍처 다이어그램을 작성하고 메인 `README.md` 및 그룹 허브 레포지토리에 반영.
+
+---
+
+## v1.4
 기존 **v1.3** 기준 **Solvexa-HQ 그룹(Organization) 레포지토리 전환, 가이드 문서 체계화(`docs/`), 협업용 환경 변수 템플릿 추가 및 메인 허브 레포지토리 분리 설계**가 반영되었습니다.
 
 1. **그룹 레포지토리(`Solvexa-HQ/cloud-web-ide`) 전환 및 메인 허브 레포지토리(`Solvexa-HQ/solvexa-platform`) 분리 생성**

@@ -1,7 +1,7 @@
 name: Supabase DB Keep-Alive
 
 # Supabase 무료 플랜의 7일 비활성 일시 중지(Auto-Pause)를 방지하기 위해
-# 내 PC나 EC2가 꺼져 있어도 GitHub 서버에서 24시간마다 자동으로 DB에 가벼운 조회 요청(1건)을 전송합니다.
+# 내 PC나 EC2가 꺼져 있어도 GitHub 서버에서 24시간마다 자동으로 공개 마스터 테이블(languages)에 가벼운 조회 요청(1건)을 전송합니다.
 on:
   schedule:
     - cron: '0 15 * * *' # 매일 한국 시간(KST) 자정 00:00 (UTC 15:00) 자동 실행
@@ -17,10 +17,17 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
+          # 사용자 개인 데이터가 아닌 공개 언어 마스터 테이블(languages)을 우선 조회하여 보안성 유지
           HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            "${SUPABASE_URL}/rest/v1/snippets?select=id&limit=1" \
+            "${SUPABASE_URL}/rest/v1/languages?select=id&limit=1" \
             -H "apikey: ${SUPABASE_KEY}" \
             -H "Authorization: Bearer ${SUPABASE_KEY}")
+          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+            HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+              "${SUPABASE_URL}/rest/v1/snippets?select=id&limit=1" \
+              -H "apikey: ${SUPABASE_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_KEY}")
+          fi
           echo "Supabase Keep-Alive Ping HTTP Status: ${HTTP_STATUS}"
           if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
             echo "Successfully recorded database activity."

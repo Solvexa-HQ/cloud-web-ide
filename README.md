@@ -17,8 +17,9 @@
 - **사용자 인증 및 실행 권한 제어 (Supabase Auth)**
   - GitHub OAuth 소셜 로그인을 지원합니다.
   - 무분별한 서버 리소스 호출 및 비인가 사용자의 EC2 샌드박스 악용을 방지하기 위해, **로그인 전에는 실행 버튼(`disabled`) 및 단축키(`Ctrl+Enter`) 실행을 원천 차단**합니다.
-- **클라우드 코드 스니펫 저장 및 불러오기 (Supabase Database)**
-  - 작성한 코드를 파일명(`title`), 언어(`language`), 코드 본문(`code`), 수정 시각(`updated_at`)과 함께 Supabase PostgreSQL `snippets` 테이블에 저장하고, 모달 목록에서 언제든 다시 불러올 수 있습니다.
+- **클라우드 코드 파일 관리 및 정규화 DB 보안 격리 (Supabase PostgreSQL)**
+  - 기존 단일 비정규화 테이블(`snippets`)에서 발생하던 사용자 식별자·메타데이터·대용량 코드 원문 혼재 문제를 해결하기 위해, **`profiles`(사용자 프로필) · `languages`(언어 마스터) · `code_files`(파일 메타데이터) · `code_contents`(격리된 코드 본문)** 4개 테이블로 정규화(1NF~3NF) 및 수직 분할을 적용했습니다.
+  - 목록 조회 시에는 코드 원문을 제외한 메타데이터만 로드하고, 특정 파일을 선택할 때만 RLS(Row Level Security) 소유권 검증을 거쳐 단건 코드 본문을 가져오며, 동일 파일명 덮어쓰기(Upsert) 및 삭제(Cascade Delete)를 지원합니다.
 - **EC2 서버 비활성화(절전) 감지 및 무한 대기 방지**
   - 비용 절약을 위해 AWS EC2 서버가 자주 중지(OFF)되는 운영 환경에 맞추어, `AbortController` 기반 **7초 타임아웃**을 적용했습니다.
   - 서버가 꺼져 있거나 네트워크가 불안정할 때 무한 로딩에 빠지지 않고 `"서버가 비활성화되었거나 인터넷 연결이 불안정합니다."`라는 명확한 안내 메시지를 콘솔에 출력합니다.
@@ -50,9 +51,12 @@ fold-ide-web/
 │       └── supabase-keepalive.yml    # Supabase 무료 플랜 7일 비활성 일시 중지 방지용 24시간 주기 DB 핑 워크플로우
 ├── docs/                             # 1단계 Web IDE 상세 기술/운영 가이드 문서 폴더
 │   ├── ARCHITECTURE.md               # Web IDE 내부 동작 흐름 및 AWS/Supabase 시스템 아키텍처
+│   ├── DATABASE_SCHEMA.md            # DB 정규화(1NF~3NF) 및 보안 격리(RLS) 설계 구조도(ERD)
 │   ├── INFRA_AND_DEPLOYMENT.md       # S3/CloudFront 배포, GitHub Secrets, EC2 SSH 및 DuckDNS 설정 가이드
 │   ├── COLLABORATION_GUIDE.md        # 로컬 개발 환경 구축(.env.example), 브랜치 전략 및 커밋 컨벤션
-│   └── CHANGELOG.md                  # v1.0 ~ v1.4 버전별 전체 상세 변경 이력 (원문 보존)
+│   └── CHANGELOG.md                  # v1.0 ~ v1.5 버전별 전체 상세 변경 이력 (원문 보존)
+├── supabase/
+│   └── schema.sql                    # 정규화된 4대 테이블(profiles, languages, code_files, code_contents) 및 RLS 정책 SQL
 ├── dist/                             # 프로덕션 빌드 산출물 폴더 (S3 업로드 대상, Git 추적 제외)
 ├── public/                           # 정적 에셋 폴더 (파비콘, 아이콘 SVG)
 ├── src/
@@ -81,10 +85,11 @@ fold-ide-web/
 | 문서 링크 | 수록 내용 상세 |
 | :--- | :--- |
 | **[1. 시스템 아키텍처 및 내부 동작 상세 (`docs/ARCHITECTURE.md`)](./docs/ARCHITECTURE.md)** | AWS CloudFront/S3 ↔ Supabase ↔ DuckDNS/EC2 전체 아키텍처 다이어그램, 코드 실행/타임아웃 시퀀스 흐름, 컴포넌트 상태 구조 상세 |
-| **[2. 인프라 운영 및 자동 배포 가이드 (`docs/INFRA_AND_DEPLOYMENT.md`)](./docs/INFRA_AND_DEPLOYMENT.md)** | AWS S3 정적 호스팅 및 버킷 정책 JSON, GitHub Actions 6대 Secrets 설정, CloudFront 24시간 캐시 정책 및 무효화(`/*`), EC2 SSH 접속 및 DuckDNS(`~/duckdns.sh`, `crontab`) 유동 IP 자동 갱신 전 과정 |
-| **[3. 공동작업 및 로컬 개발 가이드 (`docs/COLLABORATION_GUIDE.md`)](./docs/COLLABORATION_GUIDE.md)** | 팀원용 로컬 설치 절차(`.env.example` → `.env`), 스크립트 실행법, 브랜치 전략(`main`, `feat/*`, `fix/*`) 및 커밋 메시지 컨벤션 |
-| **[4. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.1`, `v1.2`, `v1.3`, `v1.4`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
-| **[5. Solvexa-HQ 전체 플랫폼 메인 허브 (`solvexa-platform`)](https://github.com/Solvexa-HQ/solvexa-platform)** | 그룹의 메인 진입점 레포지토리 (1단계 Web IDE + 2·3단계 전체 플랫폼 구조 안내) |
+| **[2. 데이터베이스 정규화 및 보안 구조도 (`docs/DATABASE_SCHEMA.md`)](./docs/DATABASE_SCHEMA.md)** | 기존 `snippets` 단일 테이블의 정규화 위배/보안 위협 분석, 4대 분리 테이블(`profiles`, `languages`, `code_files`, `code_contents`) ERD 및 RLS 보안 정책 |
+| **[3. 인프라 운영 및 자동 배포 가이드 (`docs/INFRA_AND_DEPLOYMENT.md`)](./docs/INFRA_AND_DEPLOYMENT.md)** | AWS S3 정적 호스팅 및 버킷 정책 JSON, GitHub Actions 6대 Secrets 설정, CloudFront 24시간 캐시 정책 및 무효화(`/*`), EC2 SSH 접속 및 DuckDNS(`~/duckdns.sh`, `crontab`) 유동 IP 자동 갱신 전 과정 |
+| **[4. 공동작업 및 로컬 개발 가이드 (`docs/COLLABORATION_GUIDE.md`)](./docs/COLLABORATION_GUIDE.md)** | 팀원용 로컬 설치 절차(`.env.example` → `.env`), 스크립트 실행법, 브랜치 전략(`main`, `feat/*`, `fix/*`) 및 커밋 메시지 컨벤션 |
+| **[5. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.5`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
+| **[6. Solvexa-HQ 전체 플랫폼 메인 허브 (`solvexa-platform`)](https://github.com/Solvexa-HQ/solvexa-platform)** | 그룹의 메인 진입점 레포지토리 (1단계 Web IDE + 2·3단계 전체 플랫폼 구조 안내) |
 
 ---
 
@@ -112,7 +117,8 @@ npm run dev
 
 > 각 버전의 수정 전/후 상세 비교와 설정 코드는 **[`docs/CHANGELOG.md`](./docs/CHANGELOG.md)** 에서 확인하실 수 있습니다.
 
-- **v1.4 (현재 버전)**: `Solvexa-HQ` 그룹 레포지토리 전환, `.env.example` 추가, `docs/` 폴더 기반 상세 가이드 모듈화 및 1단계 문서 보강
+- **v1.5 (현재 버전)**: 데이터베이스 정규화(1NF~3NF) 및 보안 격리 개편 (`profiles`, `languages`, `code_files`, `code_contents` 4개 테이블 분리, ERD 구조도 및 `supabase/schema.sql` 추가, 덮어쓰기/삭제 지원)
+- **v1.4**: `Solvexa-HQ` 그룹 레포지토리 전환, `.env.example` 추가, `docs/` 폴더 기반 상세 가이드 모듈화 및 Supabase 24시간 Keep-Alive 스케줄러 추가
 - **v1.3**: AWS S3 배포용 프로덕션 빌드(`dist/`) 구성, GitHub Actions 자동 배포(`.github/workflows/deploy.yml`), CloudFront 24시간 캐시/무효화 가이드 및 과거 Git 히스토리 보안 클린업
 - **v1.2**: `App.jsx` 내 EC2 백엔드 주소를 `.env`(`VITE_API_BASE_URL`)로 분리하여 은폐, EC2 재시작 시 유동 퍼블릭 IP 변경에 대응하는 DuckDNS(`~/duckdns.sh`, `crontab`) 자동 갱신 적용
 - **v1.1**: 비로그인 상태 코드 실행 차단(버튼 `disabled` 및 `Ctrl+Enter` 단축키 방어), EC2 서버 OFF 시 무한 대기 방지(`AbortController` 7초 타임아웃 및 안내 메시지), 한글 주석 추가, `.gitignore` 보안 강화

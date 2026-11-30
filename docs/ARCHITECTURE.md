@@ -19,9 +19,9 @@ flowchart TD
         S3["AWS S3 Bucket\n(프로덕션 정적 빌드 dist/)"]
     end
 
-    subgraph BaaS["인증 및 영속성 계층 (Supabase)"]
+    subgraph BaaS["인증 및 정규화 영속성 계층 (Supabase)"]
         Auth["Supabase Auth\n(GitHub OAuth 2.0 세션 관리)"]
-        DB["Supabase PostgreSQL\n(snippets 테이블: 코드 저장 및 목록 조회)"]
+        DB["Supabase PostgreSQL (1NF~3NF 정규화 & RLS)\n(profiles · languages · code_files · code_contents)"]
     end
 
     subgraph AWS_Backend["코드 실행 샌드박스 계층"]
@@ -88,6 +88,7 @@ sequenceDiagram
    - `viewportHeight` & `isKeyboardOpen`: `window.visualViewport`의 `resize` 이벤트를 구독하여, 모바일에서 가상 키보드가 화면 높이의 25% 이상을 차지할 경우 키보드 활성화로 판단하고 모바일(`window.innerWidth < 768`)에서 콘솔창을 자동으로 닫아 코드 편집 시야를 확보합니다.
    - `QUICK_SYMBOLS`: 모바일 터치 환경에서 입력하기 까다로운 괄호 쌍(`{}`, `()`, `[]`), 따옴표(`""`, `''`), 들여쓰기(`Tab` 4칸), 세미콜론(`;`), 콜론(`:`), 커서 좌우 이동(`←`, `→`)을 에디터 트랜잭션(`view.dispatch`)으로 즉시 삽입하고 커서를 괄호 안쪽(`offset: -1`)으로 자동 위치시킵니다.
 
-3. **Supabase 인증 및 클라우드 스니펫 연동**
-   - 앱 마운트 시 `supabase.auth.getSession()`과 `supabase.auth.onAuthStateChange()`를 통해 GitHub OAuth 세션을 실시간으로 동기화합니다.
-   - 로그인된 사용자의 `user.id`를 기준으로 `snippets` 테이블에서 최신 수정순(`updated_at DESC`)으로 저장된 코드 목록을 조회하며, 저장 모달에서 항목 클릭 시 제목·언어·코드를 에디터로 즉시 복원합니다.
+3. **Supabase 인증 및 정규화 DB 스니펫 연동 ([`docs/DATABASE_SCHEMA.md`](./DATABASE_SCHEMA.md) 참조)**
+   - 앱 마운트 시 `supabase.auth.getSession()`과 `supabase.auth.onAuthStateChange()`를 통해 GitHub OAuth 세션을 동기화하고 `profiles` 테이블에 사용자 프로필을 동기화합니다.
+   - 목록 조회 시에는 `code_files` 테이블에서 메타데이터(`id, title, language_id, updated_at`)만 조회하여 소스 코드 본문의 불필요한 네트워크 노출을 방지합니다.
+   - 모달에서 특정 파일을 클릭할 때만 격리된 `code_contents` 테이블에서 해당 `file_id`의 코드 원문을 단건 로드하며, 저장 시 동일 파일명+언어에 대한 덮어쓰기(`UPSERT`)와 파일 삭제(`CASCADE DELETE`)를 지원합니다.
