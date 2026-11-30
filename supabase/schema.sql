@@ -136,6 +136,9 @@ BEGIN
             ON CONFLICT (file_id) DO UPDATE
             SET code = EXCLUDED.code, updated_at = EXCLUDED.updated_at;
         END LOOP;
+
+        -- 이관 완료 후 기존 비정규화 테이블(snippets) 제거
+        DROP TABLE IF EXISTS public.snippets;
     END IF;
 END;
 $$;

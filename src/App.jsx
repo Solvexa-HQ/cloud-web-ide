@@ -95,17 +95,6 @@ export default function App() {
           updated_at: item.updated_at,
         }))
       );
-      return;
-    }
-
-    // 만약 아직 Supabase에 정규화 SQL(schema.sql)이 적용되기 전이라면 기존 snippets 테이블로 폴백
-    const fallback = await supabase
-      .from('snippets')
-      .select('id, title, language, code, updated_at')
-      .eq('user_id', userId)
-      .order('updated_at', { ascending: false });
-    if (!fallback.error && fallback.data) {
-      setSnippets(fallback.data);
     }
   }, []);
 
@@ -172,41 +161,27 @@ export default function App() {
       .select('id')
       .single();
 
-    if (!fileError && fileRow) {
-      // 2단계: 격리된 code_contents 테이블에 실제 소스 코드 본문 Upsert
-      const { error: contentError } = await supabase
-        .from('code_contents')
-        .upsert(
-          {
-            file_id: fileRow.id,
-            code: code,
-            updated_at: nowIso,
-          },
-          { onConflict: 'file_id' }
-        );
-
-      if (contentError) {
-        alert(`코드 본문 저장 실패: ${contentError.message}`);
-      } else {
-        alert('클라우드에 코드가 안전하게 저장되었습니다!');
-        fetchSnippets(user.id);
-      }
+    if (fileError || !fileRow) {
+      alert(`저장 실패: ${fileError?.message || '파일 메타데이터 생성 오류'}`);
       return;
     }
 
-    // 스키마 마이그레이션 전 환경일 경우 기존 snippets 테이블에 저장 폴백
-    const { error: legacyError } = await supabase.from('snippets').insert({
-      user_id: user.id,
-      title: cleanTitle,
-      language: language,
-      code: code,
-      updated_at: nowIso,
-    });
+    // 2단계: 격리된 code_contents 테이블에 실제 소스 코드 본문 Upsert
+    const { error: contentError } = await supabase
+      .from('code_contents')
+      .upsert(
+        {
+          file_id: fileRow.id,
+          code: code,
+          updated_at: nowIso,
+        },
+        { onConflict: 'file_id' }
+      );
 
-    if (legacyError) {
-      alert(`저장 실패: ${legacyError.message}`);
+    if (contentError) {
+      alert(`코드 본문 저장 실패: ${contentError.message}`);
     } else {
-      alert('클라우드에 코드가 성공적으로 저장되었습니다!');
+      alert('클라우드에 코드가 안전하게 저장되었습니다!');
       fetchSnippets(user.id);
     }
   };
@@ -224,8 +199,6 @@ export default function App() {
 
     if (!error && data) {
       setCode(data.code);
-    } else if (typeof item.code === 'string') {
-      setCode(item.code);
     }
     setIsModalOpen(false);
   };
@@ -235,15 +208,12 @@ export default function App() {
     e.stopPropagation();
     if (!user) return;
 
-    const { error } = await supabase
+    await supabase
       .from('code_files')
       .delete()
       .eq('id', fileId)
       .eq('owner_id', user.id);
 
-    if (error) {
-      await supabase.from('snippets').delete().eq('id', fileId).eq('user_id', user.id);
-    }
     fetchSnippets(user.id);
   };
 
