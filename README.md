@@ -54,6 +54,7 @@ fold-ide-web/
 │   ├── ARCHITECTURE.md               # Web IDE 내부 동작 흐름 및 AWS/Supabase 시스템 아키텍처
 │   ├── DATABASE_SCHEMA.md            # DB 정규화(1NF~3NF) 및 보안 격리(RLS) 설계 구조도(ERD)
 │   ├── INFRA_AND_DEPLOYMENT.md       # S3/CloudFront 배포, GitHub Secrets, EC2 SSH 및 DuckDNS 설정 가이드
+│   ├── TROUBLESHOOTING.md            # 운영 중 발생한 인프라/캐시/보안 장애 원인 분석 및 해결 기록
 │   ├── COLLABORATION_GUIDE.md        # 로컬 개발 환경 구축(.env.example), 브랜치 전략 및 커밋 컨벤션
 │   └── CHANGELOG.md                  # v1.0 ~ v1.6 버전별 전체 상세 변경 이력 (원문 보존)
 ├── supabase/
@@ -92,9 +93,10 @@ fold-ide-web/
 | **[1. 시스템 아키텍처 및 내부 동작 상세 (`docs/ARCHITECTURE.md`)](./docs/ARCHITECTURE.md)** | AWS CloudFront/S3 ↔ Supabase ↔ DuckDNS/EC2 전체 아키텍처 다이어그램, 코드 실행/타임아웃 시퀀스 흐름, 컴포넌트 상태 구조 상세 |
 | **[2. 데이터베이스 정규화 및 보안 구조도 (`docs/DATABASE_SCHEMA.md`)](./docs/DATABASE_SCHEMA.md)** | 기존 `snippets` 단일 테이블의 정규화 위배/보안 위협 분석, 4대 분리 테이블(`profiles`, `languages`, `code_files`, `code_contents`) ERD 및 RLS 보안 정책 |
 | **[3. 인프라 운영 및 자동 배포 가이드 (`docs/INFRA_AND_DEPLOYMENT.md`)](./docs/INFRA_AND_DEPLOYMENT.md)** | AWS S3 정적 호스팅 및 버킷 정책 JSON, GitHub Actions 6대 Secrets 설정, CloudFront 24시간 캐시 정책 및 무효화(`/*`), EC2 SSH 접속 및 DuckDNS(`~/duckdns.sh`, `crontab`) 유동 IP 자동 갱신 전 과정 |
-| **[4. 공동작업 및 로컬 개발 가이드 (`docs/COLLABORATION_GUIDE.md`)](./docs/COLLABORATION_GUIDE.md)** | 팀원용 로컬 설치 절차(`.env.example` → `.env`), 스크립트 실행법, 브랜치 전략(`main`, `feat/*`, `fix/*`) 및 커밋 메시지 컨벤션 |
-| **[5. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.6`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
-| **[6. Solvexa-HQ 전체 플랫폼 메인 허브 (`solvexa-platform`)](https://github.com/Solvexa-HQ/solvexa-platform)** | 그룹의 메인 진입점 레포지토리 (1단계 Web IDE + 2·3단계 전체 플랫폼 구조 안내) |
+| **[4. 트러블슈팅 기록 (`docs/TROUBLESHOOTING.md`)](./docs/TROUBLESHOOTING.md)** | CloudFront 24시간 캐시 미반영(쿼리스트링 무시), EC2 OFF 무한 대기, 유동 IP 단절, Supabase 일시 중지, Git 히스토리/DB 보안 이슈 해결 기록 |
+| **[5. 공동작업 및 로컬 개발 가이드 (`docs/COLLABORATION_GUIDE.md`)](./docs/COLLABORATION_GUIDE.md)** | 팀원용 로컬 설치 절차(`.env.example` → `.env`), 스크립트 실행법, 브랜치 전략(`main`, `feat/*`, `fix/*`) 및 커밋 메시지 컨벤션 |
+| **[6. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.6`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
+| **[7. Solvexa-HQ 전체 플랫폼 메인 허브 (`solvexa-platform`)](https://github.com/Solvexa-HQ/solvexa-platform)** | 그룹의 메인 진입점 레포지토리 (1단계 Web IDE + 2·3단계 전체 플랫폼 구조 안내) |
 
 ---
 
