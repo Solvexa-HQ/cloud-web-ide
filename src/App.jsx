@@ -6,11 +6,37 @@ import { cpp } from '@codemirror/lang-cpp';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorSelection, Prec } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
-import { Play, Terminal, ChevronDown, ChevronUp, Loader2, Code2, Keyboard, Save, FolderOpen, LogOut, LogIn, Trash2 } from 'lucide-react';
+import {
+  Play,
+  Terminal,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  Code2,
+  Keyboard,
+  Save,
+  FolderOpen,
+  LogOut,
+  LogIn,
+  Trash2,
+  PanelLeftOpen,
+  PanelLeftClose,
+  FileCode2,
+  RotateCcw,
+} from 'lucide-react';
 import { supabase } from './supabaseClient';
+import ProblemPanel from './components/ProblemPanel';
 
 // 환경 변수(.env)에서 AWS EC2 코드 실행 백엔드 서버 주소 로드
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+// 언어별 확장자 매핑 (에디터 파일 탭 표시용)
+const FILE_EXTENSIONS = {
+  python: '.py',
+  java: '.java',
+  cpp: '.cpp',
+  kotlin: '.kt',
+};
 
 // 언어별 기본 템플릿 코드 (Python, Java, C++, Kotlin)
 const DEFAULT_CODE = {
@@ -41,10 +67,15 @@ export default function App() {
   // 에디터 및 실행 상태 관리
   const [language, setLanguage] = useState('python');
   const [code, setCode] = useState(DEFAULT_CODE.python);
-  const [output, setOutput] = useState('실행 버튼(또는 Ctrl+Enter)을 눌러 코드를 테스트하세요.');
+  const [output, setOutput] = useState('실행 결과가 여기에 표시됩니다.\n실행 버튼(또는 Ctrl+Enter)을 눌러 코드를 테스트하세요.');
   const [isRunning, setIsRunning] = useState(false);
 
-  // UI 레이아웃 및 모바일 가상 키보드 상태 관리
+  // 반응형 레이아웃, 프로그래머스 스타일 3분할 패널 크기 및 모바일 가상 키보드 상태 관리
+  const [isDesktop, setIsDesktop] = useState(() => window.innerWidth >= 768);
+  const [isProblemOpen, setIsProblemOpen] = useState(() => window.innerWidth >= 768);
+  const [selectedProblem, setSelectedProblem] = useState(null);
+  const [problemWidthPct, setProblemWidthPct] = useState(40); // 데스크톱 좌측 문제 패널 너비(%)
+  const [consoleHeightPx, setConsoleHeightPx] = useState(210); // 데스크톱 하단 실행 결과 칸 높이(px)
   const [isConsoleOpen, setIsConsoleOpen] = useState(true);
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [showSymbolBar, setShowSymbolBar] = useState(true);
@@ -56,8 +87,11 @@ export default function App() {
   const [title, setTitle] = useState('main_script');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // CodeMirror 에디터 인스턴스 참조
+  // 에디터 및 패널 리사이즈 컨테이너 참조
   const editorViewRef = useRef(null);
+  const workspaceRef = useRef(null);
+  const rightPaneRef = useRef(null);
+  const dragModeRef = useRef(null); // 'col' | 'row' | null
 
   // 로그인한 사용자의 프로필(profiles) 레코드 동기화
   const ensureUserProfile = useCallback(async (sessionUser) => {
@@ -123,6 +157,60 @@ export default function App() {
 
     return () => subscription.unsubscribe();
   }, [ensureUserProfile, fetchSnippets]);
+
+  // 데스크톱/모바일(폴더블 펼침/접힘 포함) 화면 너비 변화 감지
+  useEffect(() => {
+    const handleWindowResize = () => {
+      setIsDesktop(window.innerWidth >= 768);
+      if (!window.visualViewport) {
+        setViewportHeight(window.innerHeight);
+      }
+    };
+    window.addEventListener('resize', handleWindowResize);
+    return () => window.removeEventListener('resize', handleWindowResize);
+  }, []);
+
+  // 프로그래머스 스타일 좌우(문제 칸 ↔ 코드 칸) / 상하(코드 칸 ↔ 실행 결과 칸) 드래그 리사이즈 처리
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      if (!dragModeRef.current) return;
+
+      if (dragModeRef.current === 'col' && workspaceRef.current) {
+        const rect = workspaceRef.current.getBoundingClientRect();
+        const nextPct = ((e.clientX - rect.left) / rect.width) * 100;
+        setProblemWidthPct(Math.max(24, Math.min(62, nextPct)));
+      } else if (dragModeRef.current === 'row' && rightPaneRef.current) {
+        const rect = rightPaneRef.current.getBoundingClientRect();
+        const nextConsoleHeight = rect.bottom - e.clientY;
+        const maxConsoleHeight = Math.max(140, rect.height - 160);
+        setConsoleHeightPx(Math.max(96, Math.min(maxConsoleHeight, nextConsoleHeight)));
+      }
+    };
+
+    const handleMouseUp = () => {
+      if (!dragModeRef.current) return;
+      dragModeRef.current = null;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
+
+  const startResize = (mode, e) => {
+    e.preventDefault();
+    dragModeRef.current = mode;
+    document.body.style.cursor = mode === 'col' ? 'col-resize' : 'row-resize';
+    document.body.style.userSelect = 'none';
+    if (mode === 'row' && !isConsoleOpen) {
+      setIsConsoleOpen(true);
+    }
+  };
 
   // GitHub OAuth 로그인 처리
   const handleLogin = async () => {
@@ -218,6 +306,16 @@ export default function App() {
     fetchSnippets(user.id);
   };
 
+  // 문제 패널에서 선택한 문제의 기본 코드를 현재 언어 기준으로 에디터에 적용
+  const handleApplyStarterCode = (problem) => {
+    const starter = problem.starterCode?.[language] || DEFAULT_CODE[language];
+    setTitle(problem.fileName || `problem_${problem.id}`);
+    setCode(starter);
+    if (!isDesktop) {
+      setIsProblemOpen(false);
+    }
+  };
+
   // AWS EC2 컨테이너 샌드박스 서버로 코드 실행 요청 전송
   const handleExecute = useCallback(async () => {
     // 비로그인 상태에서는 코드 실행 차단
@@ -286,11 +384,11 @@ export default function App() {
     return () => vv.removeEventListener('resize', handleResize);
   }, []);
 
-  // 프로그래밍 언어 변경 시 기본 템플릿 코드로 변경
+  // 프로그래밍 언어 변경 시 현재 열린 문제의 기본 코드 또는 일반 기본 템플릿 코드로 변경
   const handleLanguageChange = (e) => {
     const newLang = e.target.value;
     setLanguage(newLang);
-    setCode(DEFAULT_CODE[newLang]);
+    setCode(selectedProblem?.starterCode?.[newLang] || DEFAULT_CODE[newLang]);
   };
 
   // CodeMirror 언어 문법 하이라이팅 및 단축키(Ctrl/Cmd + Enter) 확장 설정
@@ -317,33 +415,54 @@ export default function App() {
     view.focus();
   };
 
+  const displayFileName = `${(title || 'main_script').trim()}${FILE_EXTENSIONS[language] || ''}`;
+
   return (
     <div style={{ height: `${viewportHeight}px` }} className="flex flex-col w-full bg-slate-950 text-slate-100 overflow-hidden">
-      {/* 상단 헤더: 언어 선택, 파일명 입력, 클라우드 저장/불러오기, 로그인, 실행 버튼 */}
-      <header className="flex items-center justify-between px-3 md:px-5 py-2.5 bg-slate-900 border-b border-slate-800 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <Code2 className="w-5 h-5 text-indigo-400" />
-          <span className="font-bold text-sm md:text-base tracking-tight">Cloud IDE</span>
+      {/* 상단 헤더: 좌측 상단 문제 확장 토글 버튼 + 로고 + 언어 선택 + 파일명 + 클라우드 저장/목록 + 로그인 + 실행 */}
+      <header className="flex items-center justify-between px-2.5 md:px-4 py-2 bg-slate-900 border-b border-slate-800 shrink-0 gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {/* 왼쪽 상단 확장 토글 버튼: 문제 검색 및 문제 설명 패널 열기/닫기 */}
+          <button
+            onClick={() => setIsProblemOpen((prev) => !prev)}
+            title={isProblemOpen ? '문제 패널 접기' : '문제 검색 및 열기'}
+            aria-expanded={isProblemOpen}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-semibold transition cursor-pointer shrink-0 ${
+              isProblemOpen
+                ? 'bg-indigo-600/20 border-indigo-500/60 text-indigo-300 hover:bg-indigo-600/30'
+                : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
+            }`}
+          >
+            {isProblemOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
+            <span>문제</span>
+          </button>
+
+          <div className="hidden sm:flex items-center gap-1.5 pl-1 shrink-0">
+            <Code2 className="w-5 h-5 text-indigo-400" />
+            <span className="font-bold text-sm md:text-base tracking-tight">Cloud IDE</span>
+          </div>
+
           <select
             value={language}
             onChange={handleLanguageChange}
-            className="ml-1 md:ml-3 bg-slate-800 text-xs md:text-sm text-slate-200 px-2.5 py-1.5 rounded border border-slate-700 focus:outline-none focus:border-indigo-500"
+            className="bg-slate-800 text-xs md:text-sm text-slate-200 px-2 py-1.5 rounded border border-slate-700 focus:outline-none focus:border-indigo-500"
           >
             <option value="python">Python 3.11</option>
             <option value="java">Java 17</option>
             <option value="cpp">C++ (GCC)</option>
             <option value="kotlin">Kotlin 1.9</option>
           </select>
+
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="hidden sm:block bg-slate-800 text-xs text-slate-200 px-2 py-1 rounded border border-slate-700 w-28 md:w-36"
+            className="hidden lg:block bg-slate-800 text-xs text-slate-200 px-2.5 py-1.5 rounded border border-slate-700 w-36 focus:outline-none focus:border-indigo-500"
             placeholder="파일명 입력"
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
           {user ? (
             <>
               <button onClick={handleSaveToCloud} className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-2.5 py-1.5 rounded cursor-pointer">
@@ -363,7 +482,11 @@ export default function App() {
           )}
 
           {/* 모바일 빠른 기호 바 표시 토글 버튼 */}
-          <button onClick={() => setShowSymbolBar(!showSymbolBar)} className={`p-1.5 rounded border text-xs flex items-center gap-1 cursor-pointer ${showSymbolBar ? 'bg-slate-800 border-indigo-500/50 text-indigo-300' : 'bg-slate-900 border-slate-800 text-slate-500'}`}>
+          <button
+            onClick={() => setShowSymbolBar(!showSymbolBar)}
+            title="빠른 기호 입력 바 토글"
+            className={`p-1.5 rounded border text-xs flex items-center gap-1 cursor-pointer ${showSymbolBar ? 'bg-slate-800 border-indigo-500/50 text-indigo-300' : 'bg-slate-900 border-slate-800 text-slate-500'}`}
+          >
             <Keyboard className="w-4 h-4" />
           </button>
 
@@ -372,7 +495,7 @@ export default function App() {
             onClick={handleExecute}
             disabled={!user || isRunning}
             title={!user ? '로그인이 필요합니다' : '코드 실행 (Ctrl+Enter)'}
-            className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs md:text-sm font-semibold px-3.5 py-1.5 rounded shadow transition cursor-pointer"
+            className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs md:text-sm font-semibold px-3 md:px-3.5 py-1.5 rounded shadow transition cursor-pointer"
           >
             {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current" />}
             <span>실행</span>
@@ -380,46 +503,174 @@ export default function App() {
         </div>
       </header>
 
-      {/* 메인 작업 영역: 코드 에디터 + 실행 결과 콘솔 */}
-      <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
-        <div className="flex-1 flex flex-col min-h-0 min-w-0">
-          {/* CodeMirror 기반 코드 에디터 */}
-          <main className="flex-1 min-h-0 relative overflow-hidden">
-            <CodeMirror
-              value={code}
-              height="100%"
-              theme={oneDark}
-              extensions={getExtensions()}
-              onChange={(val) => setCode(val)}
-              onCreateEditor={(view) => { editorViewRef.current = view; }}
-              basicSetup={{ lineNumbers: true, foldGutter: window.innerWidth >= 768, highlightActiveLine: true, autocompletion: true }}
-              className="h-full text-sm md:text-base"
-            />
-          </main>
+      {/* 프로그래머스 스타일 3분할 메인 작업 영역: [좌측: 문제 칸] + [우측 상단: 코드 입력 칸 / 우측 하단: 실행 결과 칸] */}
+      <div ref={workspaceRef} className="flex-1 flex min-h-0 overflow-hidden relative">
+        {/* 데스크톱 좌측 문제 패널 + 좌우 드래그 리사이즈 핸들 */}
+        {isDesktop && isProblemOpen && (
+          <>
+            <div style={{ width: `${problemWidthPct}%` }} className="h-full shrink-0 border-r border-slate-800 overflow-hidden">
+              <ProblemPanel
+                selectedProblem={selectedProblem}
+                onSelectProblem={setSelectedProblem}
+                onApplyStarterCode={handleApplyStarterCode}
+                onClose={() => setIsProblemOpen(false)}
+              />
+            </div>
 
-          {/* 하단 빠른 기호 입력 바 */}
-          {showSymbolBar && (
-            <div className="flex items-center gap-1.5 px-2 py-1.5 bg-slate-900 border-t border-slate-800 overflow-x-auto no-scrollbar shrink-0">
-              {QUICK_SYMBOLS.map((item, idx) => (
-                <button key={idx} onTouchStart={(e) => handleQuickButton(e, item)} onMouseDown={(e) => handleQuickButton(e, item)} className="px-3 py-1.5 bg-slate-800 active:bg-indigo-600 text-slate-200 rounded text-sm font-mono font-semibold shrink-0 border border-slate-700 select-none cursor-pointer">
-                  {item.label}
+            {/* 좌우 분할 리사이즈 핸들 (프로그래머스 중앙 세로 핸들) */}
+            <div
+              onMouseDown={(e) => startResize('col', e)}
+              title="드래그하여 문제 칸 너비 조절"
+              className="w-2 bg-slate-900 hover:bg-indigo-500/40 active:bg-indigo-500/60 border-r border-slate-800 cursor-col-resize flex items-center justify-center shrink-0 transition-colors"
+            >
+              <div className="flex gap-[2px]">
+                <span className="w-[1px] h-5 bg-slate-600 rounded-full" />
+                <span className="w-[1px] h-5 bg-slate-600 rounded-full" />
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* 모바일 전용 오버레이 슬라이드 드로어 (왼쪽 상단 토글 버튼 클릭 시 표시) */}
+        {!isDesktop && isProblemOpen && (
+          <div className="absolute inset-0 z-40 flex">
+            <div className="w-[88%] max-w-md h-full shadow-2xl border-r border-slate-700 overflow-hidden bg-slate-900">
+              <ProblemPanel
+                selectedProblem={selectedProblem}
+                onSelectProblem={setSelectedProblem}
+                onApplyStarterCode={handleApplyStarterCode}
+                onClose={() => setIsProblemOpen(false)}
+              />
+            </div>
+            <button
+              type="button"
+              aria-label="문제 패널 닫기 배경"
+              onClick={() => setIsProblemOpen(false)}
+              className="flex-1 bg-black/60 backdrop-blur-[1px]"
+            />
+          </div>
+        )}
+
+        {/* 우측(모바일에서는 전체) 작업 영역: 상단 코드 입력 칸 + 하단 실행 결과 칸 */}
+        <div ref={rightPaneRef} className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+          {/* 상단: 코드 입력 칸 (파일 탭 바 + CodeMirror 에디터 + 빠른 기호 바) */}
+          <div className="flex-1 flex flex-col min-h-0 min-w-0">
+            {/* 프로그래머스 스타일 에디터 파일명 서브 헤더 */}
+            <div className="flex items-center justify-between px-3 h-10 bg-slate-900/80 border-b border-slate-800 shrink-0 gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileCode2 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="text-xs font-mono font-semibold text-slate-200 truncate">
+                  {displayFileName}
+                </span>
+                {selectedProblem && (
+                  <span className="hidden sm:inline-flex items-center text-[11px] text-indigo-300 bg-indigo-500/10 border border-indigo-500/30 px-2 py-0.5 rounded truncate">
+                    #{selectedProblem.id} {selectedProblem.title}
+                  </span>
+                )}
+              </div>
+
+              {/* 모바일용 파일명 수정 입력 및 코드 초기화 */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="lg:hidden bg-slate-800/80 text-[11px] text-slate-200 px-2 py-1 rounded border border-slate-700 w-24 focus:outline-none focus:border-indigo-500"
+                  placeholder="파일명"
+                />
+                <button
+                  onClick={() => setCode(selectedProblem?.starterCode?.[language] || DEFAULT_CODE[language])}
+                  title="기본 코드로 초기화"
+                  className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-100 bg-slate-800/70 hover:bg-slate-700 px-2 py-1 rounded border border-slate-700/80 transition cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span className="hidden sm:inline">초기화</span>
                 </button>
-              ))}
+              </div>
+            </div>
+
+            {/* CodeMirror 기반 코드 에디터 */}
+            <main className="flex-1 min-h-0 relative overflow-hidden">
+              <CodeMirror
+                value={code}
+                height="100%"
+                theme={oneDark}
+                extensions={getExtensions()}
+                onChange={(val) => setCode(val)}
+                onCreateEditor={(view) => { editorViewRef.current = view; }}
+                basicSetup={{ lineNumbers: true, foldGutter: isDesktop, highlightActiveLine: true, autocompletion: true }}
+                className="h-full text-sm md:text-base"
+              />
+            </main>
+
+            {/* 하단 빠른 기호 입력 바 */}
+            {showSymbolBar && (
+              <div className="flex items-center gap-1.5 px-2 py-1.5 bg-slate-900 border-t border-slate-800 overflow-x-auto no-scrollbar shrink-0">
+                {QUICK_SYMBOLS.map((item, idx) => (
+                  <button
+                    key={idx}
+                    onTouchStart={(e) => handleQuickButton(e, item)}
+                    onMouseDown={(e) => handleQuickButton(e, item)}
+                    className="px-3 py-1.5 bg-slate-800 active:bg-indigo-600 text-slate-200 rounded text-sm font-mono font-semibold shrink-0 border border-slate-700 select-none cursor-pointer"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 데스크톱 상하 분할 드래그 리사이즈 핸들 (프로그래머스 중앙 가로 핸들) */}
+          {isDesktop && (
+            <div
+              onMouseDown={(e) => startResize('row', e)}
+              title="드래그하여 실행 결과 칸 높이 조절"
+              className="h-2.5 bg-slate-900 hover:bg-indigo-500/40 active:bg-indigo-500/60 border-t border-slate-800 cursor-row-resize flex items-center justify-center shrink-0 transition-colors"
+            >
+              <div className="flex flex-col gap-[2px]">
+                <span className="w-7 h-[1px] bg-slate-600 rounded-full" />
+                <span className="w-7 h-[1px] bg-slate-600 rounded-full" />
+              </div>
             </div>
           )}
-        </div>
 
-        {/* 우측(데스크톱) / 하단(모바일) 실행 결과 출력 콘솔 */}
-        <section className={`flex flex-col bg-slate-950 border-t md:border-t-0 md:border-l border-slate-800 shrink-0 transition-all duration-200 ${isConsoleOpen ? (isKeyboardOpen ? 'h-28 md:h-full md:w-80 lg:w-96' : 'h-48 md:h-full md:w-80 lg:w-96') : 'h-9 md:h-full md:w-10'}`}>
-          <div onClick={() => setIsConsoleOpen(!isConsoleOpen)} className="flex items-center justify-between px-3 h-9 bg-slate-900 cursor-pointer select-none shrink-0 border-b border-slate-800/50">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-400 truncate">
-              <Terminal className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className={isConsoleOpen ? 'inline' : 'md:hidden'}>실행 결과 콘솔</span>
+          {/* 하단: 실행 결과 칸 (프로그래머스 스타일로 코드 입력 칸 바로 아래에 배치) */}
+          <section
+            style={isDesktop && isConsoleOpen ? { height: `${consoleHeightPx}px` } : undefined}
+            className={`flex flex-col bg-slate-950 border-t border-slate-800 shrink-0 ${
+              !isDesktop
+                ? isConsoleOpen
+                  ? isKeyboardOpen
+                    ? 'h-28'
+                    : 'h-44'
+                  : 'h-9'
+                : isConsoleOpen
+                  ? ''
+                  : 'h-9'
+            }`}
+          >
+            <div
+              onClick={() => setIsConsoleOpen(!isConsoleOpen)}
+              className="flex items-center justify-between px-3.5 h-9 bg-slate-900 cursor-pointer select-none shrink-0 border-b border-slate-800/70"
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-300 truncate">
+                <Terminal className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>실행 결과</span>
+              </div>
+              <div className="flex items-center gap-2 text-slate-400">
+                <span className="text-[11px] hidden sm:inline">
+                  {isConsoleOpen ? '접기' : '펼치기'}
+                </span>
+                {isConsoleOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+              </div>
             </div>
-            {isConsoleOpen ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronUp className="w-4 h-4 text-slate-400" />}
-          </div>
-          {isConsoleOpen && <pre className="flex-1 p-3 text-xs md:text-sm font-mono text-slate-300 overflow-y-auto whitespace-pre-wrap break-all bg-black/40">{output}</pre>}
-        </section>
+            {isConsoleOpen && (
+              <pre className="flex-1 p-3.5 text-xs md:text-sm font-mono text-slate-300 overflow-y-auto whitespace-pre-wrap break-all bg-black/40">
+                {output}
+              </pre>
+            )}
+          </section>
+        </div>
       </div>
 
       {/* 클라우드 저장 코드 목록 불러오기 모달 (메타데이터만 표시 후 클릭 시 원문 단건 로드) */}

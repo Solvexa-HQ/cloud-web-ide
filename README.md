@@ -21,11 +21,12 @@
   - 기존 단일 비정규화 테이블(`snippets`)에서 발생하던 사용자 식별자·메타데이터·대용량 코드 원문 혼재 문제를 해결하기 위해, **`profiles`(사용자 프로필) · `languages`(언어 마스터) · `code_files`(파일 메타데이터) · `code_contents`(격리된 코드 본문)** 4개 테이블로 정규화(1NF~3NF) 및 수직 분할을 적용했습니다.
   - 목록 조회 시에는 코드 원문을 제외한 메타데이터만 로드하고, 특정 파일을 선택할 때만 RLS(Row Level Security) 소유권 검증을 거쳐 단건 코드 본문을 가져오며, 동일 파일명 덮어쓰기(Upsert) 및 삭제(Cascade Delete)를 지원합니다.
 - **EC2 서버 비활성화(절전) 감지 및 무한 대기 방지**
-  - 비용 절약을 위해 AWS EC2 서버가 자주 중지(OFF)되는 운영 환경에 맞추어, `AbortController` 기반 **7초 타임아웃**을 적용했습니다.
+  - 비용 절약을 위해 AWS EC2 서버가 자주 중지(OFF)되는 운영 환경에 맞추어, `AbortController` 기반 **15초 타임아웃**(Java/Kotlin JVM 컴파일 시간 고려)을 적용했습니다.
   - 서버가 꺼져 있거나 네트워크가 불안정할 때 무한 로딩에 빠지지 않고 `"서버가 비활성화되었거나 인터넷 연결이 불안정합니다."`라는 명확한 안내 메시지를 콘솔에 출력합니다.
-- **모바일 및 폴더블 디바이스 최적화 UI**
-  - `window.visualViewport` API를 감지하여 모바일 가상 키보드가 올라올 때 에디터 높이를 동적으로 재계산하고 모바일 화면에서 콘솔을 자동으로 접어 편집 영역을 확보합니다.
-  - 모바일 환경에서 입력하기 불편한 특수기호(`Tab`, `{`, `}`, `(`, `)`, `[`, `;`, `=`, `"`, `'`, `:`) 및 커서 이동(`←`, `→`)을 원터치로 입력할 수 있는 빠른 기호 바를 제공합니다.
+- **프로그래머스 스타일 3분할 코딩테스트 UI 및 모바일/폴더블 최적화**
+  - 데스크톱/태블릿(폴더블 펼침) 환경에서는 **좌측 문제 칸 / 우측 상단 코드 입력 칸 / 우측 하단 실행 결과 칸**의 3분할 레이아웃과 드래그 리사이즈 핸들을 제공합니다.
+  - 모바일 환경을 고려하여 **왼쪽 상단 `문제` 확장 토글 버튼**을 배치했으며, 클릭 시 오버레이 슬라이드 드로어가 열려 문제 번호·제목·알고리즘 태그·난이도별 검색과 문제 상세 열람 및 언어별 기본 코드 불러오기가 가능합니다.
+  - `window.visualViewport` API를 감지하여 모바일 가상 키보드가 올라올 때 에디터 높이를 동적으로 재계산하고, 빠른 기호 입력 바(`Tab`, `{}`, `()`, `[]`, `;`, `←`, `→` 등)를 제공합니다.
 - **AWS S3 + CloudFront 정적 호스팅 및 GitHub Actions 자동 배포 (CI/CD)**
   - `main` 브랜치에 코드가 Push될 때마다 GitHub Actions가 프로덕션 번들(`dist/`)을 빌드하여 AWS S3 버킷에 자동 동기화하며, CloudFront를 통해 HTTPS 보안 연결로 서비스됩니다.
 
@@ -35,7 +36,7 @@
 | **Frontend Core** | React 19, Vite 8 | 컴포넌트 상태 관리 및 고속 번들링 빌드 |
 | **Code Editor** | CodeMirror 6 (`@uiw/react-codemirror`) | Python/Java/C++/Kotlin 문법 하이라이팅, One Dark 테마, `Mod-Enter` 단축키 바인딩 |
 | **Styling & Icons** | Tailwind CSS v4, Lucide React | 모바일/태블릿/데스크톱 반응형 레이아웃 및 아이콘 UI |
-| **Auth & Database** | Supabase (`@supabase/supabase-js`) | GitHub OAuth 사용자 인증 및 `snippets` 테이블 CRUD |
+| **Auth & Database** | Supabase (`@supabase/supabase-js`) | GitHub OAuth 사용자 인증 및 정규화 4대 테이블(`profiles`, `languages`, `code_files`, `code_contents`) CRUD |
 | **Execution Backend** | AWS EC2 + DuckDNS (DDNS) | 원격 코드 실행 컨테이너 샌드박스 API 및 유동 퍼블릭 IP 도메인 자동 매핑 |
 | **Hosting & CI/CD** | AWS S3, AWS CloudFront, GitHub Actions | 정적 웹 호스팅, HTTPS CDN 캐싱(24h TTL), `main` 브랜치 자동 빌드·배포 |
 
@@ -54,14 +55,18 @@ fold-ide-web/
 │   ├── DATABASE_SCHEMA.md            # DB 정규화(1NF~3NF) 및 보안 격리(RLS) 설계 구조도(ERD)
 │   ├── INFRA_AND_DEPLOYMENT.md       # S3/CloudFront 배포, GitHub Secrets, EC2 SSH 및 DuckDNS 설정 가이드
 │   ├── COLLABORATION_GUIDE.md        # 로컬 개발 환경 구축(.env.example), 브랜치 전략 및 커밋 컨벤션
-│   └── CHANGELOG.md                  # v1.0 ~ v1.5 버전별 전체 상세 변경 이력 (원문 보존)
+│   └── CHANGELOG.md                  # v1.0 ~ v1.6 버전별 전체 상세 변경 이력 (원문 보존)
 ├── supabase/
 │   └── schema.sql                    # 정규화된 4대 테이블(profiles, languages, code_files, code_contents) 및 RLS 정책 SQL
 ├── dist/                             # 프로덕션 빌드 산출물 폴더 (S3 업로드 대상, Git 추적 제외)
 ├── public/                           # 정적 에셋 폴더 (파비콘, 아이콘 SVG)
 ├── src/
 │   ├── assets/                       # 프로젝트 내부 이미지 리소스
-│   ├── App.jsx                       # 메인 IDE 컴포넌트 (에디터, OAuth 인증, 코드 실행/타임아웃, 클라우드 저장)
+│   ├── components/
+│   │   └── ProblemPanel.jsx          # 좌측 문제 검색(번호/제목/태그/난이도) 및 문제 설명·입출력 예 패널
+│   ├── data/
+│   │   └── sampleProblems.js         # 4개 언어별 기본 코드가 포함된 샘플 코딩테스트 문제 데이터 모듈
+│   ├── App.jsx                       # 메인 IDE 컴포넌트 (3분할 레이아웃, 드래그 리사이즈, OAuth 인증, 코드 실행)
 │   ├── App.css                       # 보조 컴포넌트 스타일시트
 │   ├── supabaseClient.js             # 환경 변수(.env) 기반 Supabase 클라이언트 초기화 모듈
 │   ├── index.css                     # Tailwind CSS 로드 및 모바일 제스처/CodeMirror 스크롤 전역 스타일
@@ -88,7 +93,7 @@ fold-ide-web/
 | **[2. 데이터베이스 정규화 및 보안 구조도 (`docs/DATABASE_SCHEMA.md`)](./docs/DATABASE_SCHEMA.md)** | 기존 `snippets` 단일 테이블의 정규화 위배/보안 위협 분석, 4대 분리 테이블(`profiles`, `languages`, `code_files`, `code_contents`) ERD 및 RLS 보안 정책 |
 | **[3. 인프라 운영 및 자동 배포 가이드 (`docs/INFRA_AND_DEPLOYMENT.md`)](./docs/INFRA_AND_DEPLOYMENT.md)** | AWS S3 정적 호스팅 및 버킷 정책 JSON, GitHub Actions 6대 Secrets 설정, CloudFront 24시간 캐시 정책 및 무효화(`/*`), EC2 SSH 접속 및 DuckDNS(`~/duckdns.sh`, `crontab`) 유동 IP 자동 갱신 전 과정 |
 | **[4. 공동작업 및 로컬 개발 가이드 (`docs/COLLABORATION_GUIDE.md`)](./docs/COLLABORATION_GUIDE.md)** | 팀원용 로컬 설치 절차(`.env.example` → `.env`), 스크립트 실행법, 브랜치 전략(`main`, `feat/*`, `fix/*`) 및 커밋 메시지 컨벤션 |
-| **[5. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.5`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
+| **[5. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.6`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
 | **[6. Solvexa-HQ 전체 플랫폼 메인 허브 (`solvexa-platform`)](https://github.com/Solvexa-HQ/solvexa-platform)** | 그룹의 메인 진입점 레포지토리 (1단계 Web IDE + 2·3단계 전체 플랫폼 구조 안내) |
 
 ---
@@ -117,7 +122,8 @@ npm run dev
 
 > 각 버전의 수정 전/후 상세 비교와 설정 코드는 **[`docs/CHANGELOG.md`](./docs/CHANGELOG.md)** 에서 확인하실 수 있습니다.
 
-- **v1.5 (현재 버전)**: 지원 언어 4종(**Python 3.11, Java 17, C++ (GCC), Kotlin 1.9**) 개편 및 EC2 JVM 샌드박스 추가, 데이터베이스 정규화(1NF~3NF) 및 보안 격리 개편 (`profiles`, `languages`, `code_files`, `code_contents` 4개 테이블 분리, ERD 구조도 및 `supabase/schema.sql` 추가, 덮어쓰기/삭제 지원)
+- **v1.6 (현재 버전)**: 프로그래머스 스타일 3분할 코딩테스트 UI(좌측 문제 칸 / 우측 상단 코드 입력 칸 / 우측 하단 실행 결과 칸, 드래그 리사이즈 핸들) 및 모바일 대응 **왼쪽 상단 `문제` 확장 토글(검색·필터·상세 열람·기본 코드 불러오기)** 구현
+- **v1.5**: 지원 언어 4종(**Python 3.11, Java 17, C++ (GCC), Kotlin 1.9**) 개편 및 EC2 JVM 샌드박스 추가, 데이터베이스 정규화(1NF~3NF) 및 보안 격리 개편 (`profiles`, `languages`, `code_files`, `code_contents` 4개 테이블 분리, ERD 구조도 및 `supabase/schema.sql` 추가, 덮어쓰기/삭제 지원)
 - **v1.4**: `Solvexa-HQ` 그룹 레포지토리 전환, `.env.example` 추가, `docs/` 폴더 기반 상세 가이드 모듈화 및 Supabase 24시간 Keep-Alive 스케줄러 추가
 - **v1.3**: AWS S3 배포용 프로덕션 빌드(`dist/`) 구성, GitHub Actions 자동 배포(`.github/workflows/deploy.yml`), CloudFront 24시간 캐시/무효화 가이드 및 과거 Git 히스토리 보안 클린업
 - **v1.2**: `App.jsx` 내 EC2 백엔드 주소를 `.env`(`VITE_API_BASE_URL`)로 분리하여 은폐, EC2 재시작 시 유동 퍼블릭 IP 변경에 대응하는 DuckDNS(`~/duckdns.sh`, `crontab`) 자동 갱신 적용
