@@ -53,10 +53,11 @@ fold-ide-web/
 ├── docs/                             # 1단계 Web IDE 상세 기술/운영 가이드 문서 폴더
 │   ├── ARCHITECTURE.md               # Web IDE 내부 동작 흐름 및 AWS/Supabase 시스템 아키텍처
 │   ├── DATABASE_SCHEMA.md            # DB 정규화(1NF~3NF) 및 보안 격리(RLS) 설계 구조도(ERD)
+│   ├── SECURITY.md                   # SQLi · Command Injection · 비루트 샌드박스 · JWT 인증 다층 보안 가이드
 │   ├── INFRA_AND_DEPLOYMENT.md       # S3/CloudFront 배포, GitHub Secrets, EC2 SSH 및 DuckDNS 설정 가이드
 │   ├── TROUBLESHOOTING.md            # 운영 중 발생한 인프라/캐시/보안 장애 원인 분석 및 해결 기록
 │   ├── COLLABORATION_GUIDE.md        # 로컬 개발 환경 구축(.env.example), 브랜치 전략 및 커밋 컨벤션
-│   └── CHANGELOG.md                  # v1.0 ~ v1.6 버전별 전체 상세 변경 이력 (원문 보존)
+│   └── CHANGELOG.md                  # v1.0 ~ v1.7 버전별 전체 상세 변경 이력 (원문 보존)
 ├── supabase/
 │   └── schema.sql                    # 정규화된 4대 테이블(profiles, languages, code_files, code_contents) 및 RLS 정책 SQL
 ├── dist/                             # 프로덕션 빌드 산출물 폴더 (S3 업로드 대상, Git 추적 제외)
@@ -92,11 +93,12 @@ fold-ide-web/
 | :--- | :--- |
 | **[1. 시스템 아키텍처 및 내부 동작 상세 (`docs/ARCHITECTURE.md`)](./docs/ARCHITECTURE.md)** | AWS CloudFront/S3 ↔ Supabase ↔ DuckDNS/EC2 전체 아키텍처 다이어그램, 코드 실행/타임아웃 시퀀스 흐름, 컴포넌트 상태 구조 상세 |
 | **[2. 데이터베이스 정규화 및 보안 구조도 (`docs/DATABASE_SCHEMA.md`)](./docs/DATABASE_SCHEMA.md)** | 기존 `snippets` 단일 테이블의 정규화 위배/보안 위협 분석, 4대 분리 테이블(`profiles`, `languages`, `code_files`, `code_contents`) ERD 및 RLS 보안 정책 |
-| **[3. 인프라 운영 및 자동 배포 가이드 (`docs/INFRA_AND_DEPLOYMENT.md`)](./docs/INFRA_AND_DEPLOYMENT.md)** | AWS S3 정적 호스팅 및 버킷 정책 JSON, GitHub Actions 6대 Secrets 설정, CloudFront 24시간 캐시 정책 및 무효화(`/*`), EC2 SSH 접속 및 DuckDNS(`~/duckdns.sh`, `crontab`) 유동 IP 자동 갱신 전 과정 |
-| **[4. 트러블슈팅 기록 (`docs/TROUBLESHOOTING.md`)](./docs/TROUBLESHOOTING.md)** | CloudFront 24시간 캐시 미반영(쿼리스트링 무시), EC2 OFF 무한 대기, 유동 IP 단절, Supabase 일시 중지, Git 히스토리/DB 보안 이슈 해결 기록 |
-| **[5. 공동작업 및 로컬 개발 가이드 (`docs/COLLABORATION_GUIDE.md`)](./docs/COLLABORATION_GUIDE.md)** | 팀원용 로컬 설치 절차(`.env.example` → `.env`), 스크립트 실행법, 브랜치 전략(`main`, `feat/*`, `fix/*`) 및 커밋 메시지 컨벤션 |
-| **[6. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.6`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
-| **[7. Solvexa-HQ 전체 플랫폼 메인 허브 (`solvexa-platform`)](https://github.com/Solvexa-HQ/solvexa-platform)** | 그룹의 메인 진입점 레포지토리 (1단계 Web IDE + 2·3단계 전체 플랫폼 구조 안내) |
+| **[3. 다층 보안 아키텍처 및 취약점 대응 (`docs/SECURITY.md`)](./docs/SECURITY.md)** | SQL Injection·Command Injection 원천 차단, EC2 백엔드 Supabase JWT 검증·Rate Limit, 비루트/읽기전용 Docker 샌드박스 하드닝 상세 |
+| **[4. 인프라 운영 및 자동 배포 가이드 (`docs/INFRA_AND_DEPLOYMENT.md`)](./docs/INFRA_AND_DEPLOYMENT.md)** | AWS S3 정적 호스팅 및 버킷 정책 JSON, GitHub Actions 6대 Secrets 설정, CloudFront 24시간 캐시 정책 및 무효화(`/*`), EC2 SSH 접속 및 DuckDNS(`~/duckdns.sh`, `crontab`) 유동 IP 자동 갱신 전 과정 |
+| **[5. 트러블슈팅 기록 (`docs/TROUBLESHOOTING.md`)](./docs/TROUBLESHOOTING.md)** | CloudFront 24시간 캐시 미반영(쿼리스트링 무시), EC2 OFF 무한 대기, 유동 IP 단절, Supabase 일시 중지, Git 히스토리/DB 보안 이슈 해결 기록 |
+| **[6. 공동작업 및 로컬 개발 가이드 (`docs/COLLABORATION_GUIDE.md`)](./docs/COLLABORATION_GUIDE.md)** | 팀원용 로컬 설치 절차(`.env.example` → `.env`), 스크립트 실행법, 브랜치 전략(`main`, `feat/*`, `fix/*`) 및 커밋 메시지 컨벤션 |
+| **[7. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.7`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
+| **[8. Solvexa-HQ 전체 플랫폼 메인 허브 (`solvexa-platform`)](https://github.com/Solvexa-HQ/solvexa-platform)** | 그룹의 메인 진입점 레포지토리 (1단계 Web IDE + 2·3단계 전체 플랫폼 구조 안내) |
 
 ---
 
@@ -124,7 +126,8 @@ npm run dev
 
 > 각 버전의 수정 전/후 상세 비교와 설정 코드는 **[`docs/CHANGELOG.md`](./docs/CHANGELOG.md)** 에서 확인하실 수 있습니다.
 
-- **v1.6.1 (현재 버전)**: 코딩테스트 문제 풀을 기존 4종 → **총 20종(Lv.1 8문제 / Lv.2 7문제 / Lv.3 5문제)**으로 대폭 확장(4개 언어별 풀이 스켈레톤 코드 제공)하고 문제 패널에 난이도별 문제 수 집계·검색어 초기화·이전/다음 문제 빠른 탐색 기능 추가
+- **v1.7 (현재 버전)**: 전 계층(Frontend · Supabase DB · EC2 WAS · Docker Sandbox) 보안 하드닝 적용 — 백엔드 Supabase JWT 검증(`401`), Rate Limit(`429`), Command Injection 원천 차단(`CODE_B64` 환경변수 전달), 비루트(`65534:65534`)+읽기전용+`cap_drop ALL` 샌드박스, DB `CHECK` 제약(용량/경로순회/Null Byte 차단) 및 [`docs/SECURITY.md`](./docs/SECURITY.md) 문서화
+- **v1.6.1**: 코딩테스트 문제 풀을 기존 4종 → **총 20종(Lv.1 8문제 / Lv.2 7문제 / Lv.3 5문제)**으로 대폭 확장(4개 언어별 풀이 스켈레톤 코드 제공)하고 문제 패널에 난이도별 문제 수 집계·검색어 초기화·이전/다음 문제 빠른 탐색 기능 추가
 - **v1.6**: 프로그래머스 스타일 3분할 코딩테스트 UI(좌측 문제 칸 / 우측 상단 코드 입력 칸 / 우측 하단 실행 결과 칸, 드래그 리사이즈 핸들) 및 모바일 대응 **왼쪽 상단 `문제` 확장 토글(검색·필터·상세 열람·기본 코드 불러오기)** 구현
 - **v1.5**: 지원 언어 4종(**Python 3.11, Java 17, C++ (GCC), Kotlin 1.9**) 개편 및 EC2 JVM 샌드박스 추가, 데이터베이스 정규화(1NF~3NF) 및 보안 격리 개편 (`profiles`, `languages`, `code_files`, `code_contents` 4개 테이블 분리, ERD 구조도 및 `supabase/schema.sql` 추가, 덮어쓰기/삭제 지원)
 - **v1.4**: `Solvexa-HQ` 그룹 레포지토리 전환, `.env.example` 추가, `docs/` 폴더 기반 상세 가이드 모듈화 및 Supabase 24시간 Keep-Alive 스케줄러 추가

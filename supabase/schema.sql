@@ -86,7 +86,12 @@ CREATE TABLE IF NOT EXISTS public.code_files (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     owner_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     language_id TEXT NOT NULL REFERENCES public.languages(id) ON UPDATE CASCADE,
-    title TEXT NOT NULL CHECK (char_length(trim(title)) > 0 AND char_length(title) <= 100),
+    title TEXT NOT NULL CHECK (
+        char_length(trim(title)) > 0
+        AND char_length(title) <= 100
+        AND position(E'\x00' in title) = 0
+        AND title !~ '(\.\.|[/\\<>:"|?*])'
+    ),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     -- 동일 사용자가 같은 언어로 동일한 파일명을 중복 생성하지 않도록 복합 유니크 제약(갱신 이상 해결)
@@ -100,9 +105,29 @@ CREATE INDEX IF NOT EXISTS idx_code_files_owner_updated
 -- 4. 격리된 코드 본문 스토리지 테이블 (메타데이터와 대용량 코드 Blob의 물리적 분리)
 CREATE TABLE IF NOT EXISTS public.code_contents (
     file_id UUID PRIMARY KEY REFERENCES public.code_files(id) ON DELETE CASCADE,
-    code TEXT NOT NULL DEFAULT '',
+    code TEXT NOT NULL DEFAULT '' CHECK (
+        octet_length(code) <= 65536
+        AND position(E'\x00' in code) = 0
+    ),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- 기존 테이블에도 보안 CHECK 제약 조건(용량 폭탄·경로 순회·Null Byte 차단)을 안전하게 보강
+ALTER TABLE public.code_files DROP CONSTRAINT IF EXISTS chk_code_files_title_safe;
+ALTER TABLE public.code_files
+    ADD CONSTRAINT chk_code_files_title_safe CHECK (
+        char_length(trim(title)) > 0
+        AND char_length(title) <= 100
+        AND position(E'\x00' in title) = 0
+        AND title !~ '(\.\.|[/\\<>:"|?*])'
+    );
+
+ALTER TABLE public.code_contents DROP CONSTRAINT IF EXISTS chk_code_contents_size_safe;
+ALTER TABLE public.code_contents
+    ADD CONSTRAINT chk_code_contents_size_safe CHECK (
+        octet_length(code) <= 65536
+        AND position(E'\x00' in code) = 0
+    );
 
 
 -- ============================================================================

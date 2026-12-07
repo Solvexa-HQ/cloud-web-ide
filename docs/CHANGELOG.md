@@ -6,7 +6,28 @@
 
 ---
 
-## v1.6.1 (현재 버전)
+## v1.7 (현재 버전)
+기존 **v1.6.1** 기준 **임의의 사용자 코드 입력으로 발생할 수 있는 SQL Injection · Command Injection · 무단 RCE · 컨테이너 탈출 · DoS 공격에 대응하는 전 계층 보안 하드닝(Hardening)**이 반영되었습니다.
+
+1. **AWS EC2 백엔드 서버 보안 하드닝 (`~/ide-was/app/main.py`)**
+   - **서버 측 Supabase JWT 토큰 검증 (`401 Unauthorized`)**: 프론트엔드 UI 차단을 우회한 외부 `curl`·Postman 직접 호출을 원천 차단하기 위해 `Authorization: Bearer <token>` 헤더를 Supabase Auth API(`/auth/v1/user`)로 검증하도록 강제.
+   - **OS Command Injection 원천 차단**: 사용자 코드를 쉘 커맨드 문자열에 보간하지 않고 환경 변수(`CODE_B64`)로만 전달하여 완전히 고정된 상수 쉘 커맨드만 실행.
+   - **최소 권한 비루트(Non-Root) 격리 샌드박스**: `user="65534:65534"`(nobody), `read_only=True`, `cap_drop=["ALL"]`, `security_opt=["no-new-privileges:true"]`, `network_disabled=True`, `tmpfs` 용량 제한(`/workspace` 32MB, `/tmp` 16MB `noexec`) 적용 (4개 언어 스모크 테스트 완료).
+   - **DoS 및 리소스 남용 방어**: 사용자당 분당 최대 15회 Rate Limiting(`429`), 코드 입력 최대 `32KB`(`413`), 출력 로그 최대 `64KB` 절삭, CORS 허용 도메인 화이트리스트 제한.
+
+2. **프론트엔드 보안 토큰 연동 및 입력값 사전 정제 (`src/App.jsx`)**
+   - `/api/execute` 요청 시 현재 Supabase 세션의 JWT 액세스 토큰을 `Authorization` 헤더에 첨부하고, `401`·`413`·`429` 응답에 대한 안내 메시지 추가.
+   - 파일명 정제(`sanitizeFileTitle`: 경로 순회 `..`, `/`, `\`, Null Byte, 위험 특수문자 제거) 및 코드 32KB 상한·Null Byte 사전 검증 추가.
+
+3. **Supabase DB 레벨 `CHECK` 제약 조건 보강 (`supabase/schema.sql`)**
+   - PostgREST 파라미터 바인딩(SQL Injection 방어) + RLS에 더해, DB 레벨에서 `code_files.title` 경로 순회·제어문자 정규식 차단 및 `code_contents.code` 64KB·Null Byte 차단 제약 조건 추가.
+
+4. **보안 아키텍처 문서 신설 (`docs/SECURITY.md`)**
+   - 4계층 보안 방어 흐름도(Mermaid) 및 위협별 대응 현황 문서화.
+
+---
+
+## v1.6.1
 기존 **v1.6** 기준 **코딩테스트 문제 데이터 대폭 확장(4종 → 20종) 및 문제 패널 탐색 UX 강화**가 반영되었습니다.
 
 1. **코딩테스트 문제 풀 확장 (`src/data/sampleProblems.js`, 총 20문제)**

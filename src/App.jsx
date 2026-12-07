@@ -30,6 +30,18 @@ import ProblemPanel from './components/ProblemPanel';
 // 환경 변수(.env)에서 AWS EC2 코드 실행 백엔드 서버 주소 로드
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
+// 보안 입력 검증 상수 및 파일명 정제 유틸리티 (경로 순회·제어문자·용량 폭탄 사전 방어)
+const MAX_CODE_BYTES = 32 * 1024; // 32KB 제한
+const sanitizeFileTitle = (rawTitle) => {
+  const cleaned = String(rawTitle ?? '')
+    .replace(/\0/g, '')
+    .replace(/\.\./g, '')
+    .replace(/[/\\<>:"|?*]/g, '_')
+    .trim()
+    .slice(0, 100);
+  return cleaned || 'main_script';
+};
+
 // 언어별 확장자 매핑 (에디터 파일 탭 표시용)
 const FILE_EXTENSIONS = {
   python: '.py',
@@ -230,12 +242,18 @@ export default function App() {
       return;
     }
 
-    const cleanTitle = title.trim() || 'main_script';
+    const cleanTitle = sanitizeFileTitle(title);
+    const sanitizedCode = code.replace(/\0/g, '');
+    if (new TextEncoder().encode(sanitizedCode).length > MAX_CODE_BYTES) {
+      alert(`보안 정책상 코드는 최대 ${MAX_CODE_BYTES / 1024}KB까지만 저장할 수 있습니다.`);
+      return;
+    }
+
     const nowIso = new Date().toISOString();
 
     await ensureUserProfile(user);
 
-    // 1단계: code_files 테이블에 파일 메타데이터 Upsert (동일 파일명+언어 중복 생성 방지)
+    // 1단계: code_files 테이블에 파일 메타데이터 Upsert (PostgREST 파라미터 바인딩으로 SQL Injection 원천 차단)
     const { data: fileRow, error: fileError } = await supabase
       .from('code_files')
       .upsert(
@@ -261,7 +279,7 @@ export default function App() {
       .upsert(
         {
           file_id: fileRow.id,
-          code: code,
+          code: sanitizedCode,
           updated_at: nowIso,
         },
         { onConflict: 'file_id' }
@@ -316,7 +334,7 @@ export default function App() {
     }
   };
 
-  // AWS EC2 컨테이너 샌드박스 서버로 코드 실행 요청 전송
+  // AWS EC2 컨테이너 샌드박스 서버로 코드 실행 요청 전송 (Supabase JWT 토큰 인증 포함)
   const handleExecute = useCallback(async () => {
     // 비로그인 상태에서는 코드 실행 차단
     if (!user) {
@@ -326,9 +344,30 @@ export default function App() {
     }
     if (isRunning) return;
 
+    // 입력 코드 사전 보안 검증 (Null 바이트 및 32KB 용량 제한)
+    if (code.includes('\0')) {
+      setIsConsoleOpen(true);
+      setOutput('보안 오류: 허용되지 않는 제어 문자(Null Byte)가 포함되어 있습니다.');
+      return;
+    }
+    if (new TextEncoder().encode(code).length > MAX_CODE_BYTES) {
+      setIsConsoleOpen(true);
+      setOutput(`보안 제한: 코드 크기가 최대 허용 한도(${MAX_CODE_BYTES / 1024}KB)를 초과했습니다.`);
+      return;
+    }
+
     setIsRunning(true);
     setIsConsoleOpen(true);
     setOutput('컨테이너 샌드박스에서 실행 중...');
+
+    // 현재 로그인 세션의 JWT 액세스 토큰 추출 (백엔드 EC2 서버의 비인가 실행 차단 검증용)
+    const { data: { session } } = await supabase.auth.getSession();
+    const accessToken = session?.access_token;
+    if (!accessToken) {
+      setOutput('인증 세션이 만료되었습니다. 다시 로그인 후 실행해주세요.');
+      setIsRunning(false);
+      return;
+    }
 
     // EC2 서버가 꺼져 있을 때 무한 대기를 방지하기 위한 타임아웃 설정 (Java/Kotlin 컴파일 시간을 고려해 15초 적용)
     const controller = new AbortController();
@@ -337,7 +376,10 @@ export default function App() {
     try {
       const res = await fetch(`${API_BASE_URL}/api/execute`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: JSON.stringify({ language, code }),
         signal: controller.signal,
       });
@@ -350,7 +392,13 @@ export default function App() {
       }
 
       if (!res.ok) {
-        if (res.status >= 502 && res.status <= 504) {
+        if (res.status === 401) {
+          setOutput('인증 실패: 로그인 세션이 만료되었거나 유효하지 않습니다. 다시 로그인해주세요.');
+        } else if (res.status === 413) {
+          setOutput(`보안 제한: ${data.detail || '코드 크기가 허용 한도를 초과했습니다.'}`);
+        } else if (res.status === 429) {
+          setOutput(`요청 제한: ${data.detail || '잠시 후 다시 시도해주세요.'}`);
+        } else if (res.status >= 502 && res.status <= 504) {
           setOutput('서버가 비활성화되었거나 인터넷 연결이 불안정합니다. (EC2 서버가 꺼져 있을 수 있습니다)');
         } else {
           setOutput(`Error: ${data.detail || '서버 오류 발생'}`);
