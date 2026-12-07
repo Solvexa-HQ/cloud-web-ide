@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Search, BookOpen, ArrowLeft, X, Sparkles, Tag } from 'lucide-react';
+import { Search, BookOpen, ArrowLeft, X, Sparkles, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { SAMPLE_PROBLEMS } from '../data/sampleProblems';
 
 // 난이도별 배지 스타일 매핑
@@ -25,6 +25,15 @@ export default function ProblemPanel({
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('ALL');
 
+  // 난이도별 전체 문제 수 집계
+  const levelCounts = useMemo(() => {
+    const counts = { ALL: SAMPLE_PROBLEMS.length, 1: 0, 2: 0, 3: 0 };
+    for (const p of SAMPLE_PROBLEMS) {
+      if (counts[p.level] !== undefined) counts[p.level] += 1;
+    }
+    return counts;
+  }, []);
+
   // 검색어 및 난이도 필터에 따른 문제 목록 필터링
   const filteredProblems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -39,6 +48,16 @@ export default function ProblemPanel({
       );
     });
   }, [searchQuery, levelFilter]);
+
+  // 현재 열린 문제의 이전/다음 문제 계산
+  const currentIdx = selectedProblem
+    ? SAMPLE_PROBLEMS.findIndex((p) => p.id === selectedProblem.id)
+    : -1;
+  const prevProblem = currentIdx > 0 ? SAMPLE_PROBLEMS[currentIdx - 1] : null;
+  const nextProblem =
+    currentIdx >= 0 && currentIdx < SAMPLE_PROBLEMS.length - 1
+      ? SAMPLE_PROBLEMS[currentIdx + 1]
+      : null;
 
   // 목록에서 문제 클릭 시 선택 후 상세 보기로 전환
   const handlePickProblem = (problem) => {
@@ -68,7 +87,7 @@ export default function ProblemPanel({
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
             <BookOpen className="w-4 h-4 text-indigo-400 shrink-0" />
             <span>코딩 문제 검색</span>
-            <span className="text-[11px] font-normal text-slate-400">({filteredProblems.length})</span>
+            <span className="text-[11px] font-normal text-slate-400">({filteredProblems.length}/{SAMPLE_PROBLEMS.length})</span>
           </div>
         )}
 
@@ -94,7 +113,7 @@ export default function ProblemPanel({
       {/* 본문 영역: 문제 검색 목록 뷰 또는 문제 상세 설명 뷰 */}
       {viewMode === 'search' || !selectedProblem ? (
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          {/* 검색 입력창 및 난이도 필터 */}
+          {/* 검색 입력창 및 난이도별 카운트 필터 */}
           <div className="p-3 border-b border-slate-800 space-y-2.5 shrink-0 bg-slate-900/60">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -103,8 +122,18 @@ export default function ProblemPanel({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="문제 번호, 제목, 알고리즘 태그 검색..."
-                className="w-full pl-9 pr-3 py-2 bg-slate-950 text-xs md:text-sm text-slate-100 placeholder-slate-500 rounded-lg border border-slate-700 focus:outline-none focus:border-indigo-500"
+                className="w-full pl-9 pr-8 py-2 bg-slate-950 text-xs md:text-sm text-slate-100 placeholder-slate-500 rounded-lg border border-slate-700 focus:outline-none focus:border-indigo-500"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  title="검색어 지우기"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-100 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -118,7 +147,9 @@ export default function ProblemPanel({
                       : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
                   }`}
                 >
-                  {lv === 'ALL' ? '전체 난이도' : `Lv.${lv}`}
+                  {lv === 'ALL'
+                    ? `전체 (${levelCounts.ALL})`
+                    : `Lv.${lv} (${levelCounts[lv]})`}
                 </button>
               ))}
             </div>
@@ -168,80 +199,107 @@ export default function ProblemPanel({
           </div>
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-5 text-xs md:text-sm leading-relaxed">
-          {/* 문제 메타 정보 및 기본 코드 적용 버튼 */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${
-                    LEVEL_BADGE_STYLES[selectedProblem.level] || LEVEL_BADGE_STYLES[1]
-                  }`}
-                >
-                  Lv.{selectedProblem.level}
-                </span>
-                <span className="text-xs text-slate-400">{selectedProblem.category}</span>
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-5 text-xs md:text-sm leading-relaxed">
+            {/* 문제 메타 정보 및 기본 코드 적용 버튼 */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${
+                      LEVEL_BADGE_STYLES[selectedProblem.level] || LEVEL_BADGE_STYLES[1]
+                    }`}
+                  >
+                    Lv.{selectedProblem.level}
+                  </span>
+                  <span className="text-xs text-slate-400">{selectedProblem.category}</span>
+                </div>
+                <h2 className="text-base md:text-lg font-bold text-slate-100">
+                  {selectedProblem.title}
+                </h2>
               </div>
-              <h2 className="text-base md:text-lg font-bold text-slate-100">
-                {selectedProblem.title}
-              </h2>
+
+              <button
+                onClick={() => onApplyStarterCode(selectedProblem)}
+                className="flex items-center gap-1.5 bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-medium px-3 py-1.5 rounded-md shadow transition cursor-pointer shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>기본 코드 불러오기</span>
+              </button>
             </div>
 
-            <button
-              onClick={() => onApplyStarterCode(selectedProblem)}
-              className="flex items-center gap-1.5 bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs font-medium px-3 py-1.5 rounded-md shadow transition cursor-pointer shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>기본 코드 불러오기</span>
-            </button>
+            {/* 문제 설명 */}
+            <section className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">문제 설명</h3>
+              <p className="text-slate-300 whitespace-pre-line">{selectedProblem.description}</p>
+            </section>
+
+            {/* 제한사항 */}
+            <section className="space-y-2 pt-2 border-t border-slate-800/80">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">제한사항</h3>
+              <ul className="list-disc list-inside space-y-1 text-slate-300">
+                {selectedProblem.constraints.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </section>
+
+            {/* 입출력 예 테이블 (프로그래머스 스타일) */}
+            <section className="space-y-2 pt-2 border-t border-slate-800/80">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">입출력 예</h3>
+              <div className="overflow-x-auto rounded-lg border border-slate-800">
+                <table className="w-full text-left border-collapse text-xs font-mono">
+                  <thead>
+                    <tr className="bg-slate-950/80 border-b border-slate-800 text-slate-400">
+                      <th className="px-3 py-2 font-semibold">입력</th>
+                      <th className="px-3 py-2 font-semibold border-l border-slate-800">출력</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedProblem.examples.map((ex, idx) => (
+                      <tr key={idx} className="border-b last:border-b-0 border-slate-800/70 bg-slate-900/40">
+                        <td className="px-3 py-2 text-slate-200 break-all">{ex.input}</td>
+                        <td className="px-3 py-2 text-emerald-300 border-l border-slate-800 break-all">{ex.output}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* 입출력 예 설명 */}
+            {selectedProblem.exampleNote && (
+              <section className="space-y-2 pt-2 border-t border-slate-800/80 pb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">입출력 예 설명</h3>
+                <p className="text-slate-400 whitespace-pre-line">{selectedProblem.exampleNote}</p>
+              </section>
+            )}
           </div>
 
-          {/* 문제 설명 */}
-          <section className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">문제 설명</h3>
-            <p className="text-slate-300 whitespace-pre-line">{selectedProblem.description}</p>
-          </section>
-
-          {/* 제한사항 */}
-          <section className="space-y-2 pt-2 border-t border-slate-800/80">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">제한사항</h3>
-            <ul className="list-disc list-inside space-y-1 text-slate-300">
-              {selectedProblem.constraints.map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ul>
-          </section>
-
-          {/* 입출력 예 테이블 (프로그래머스 스타일) */}
-          <section className="space-y-2 pt-2 border-t border-slate-800/80">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">입출력 예</h3>
-            <div className="overflow-x-auto rounded-lg border border-slate-800">
-              <table className="w-full text-left border-collapse text-xs font-mono">
-                <thead>
-                  <tr className="bg-slate-950/80 border-b border-slate-800 text-slate-400">
-                    <th className="px-3 py-2 font-semibold">입력</th>
-                    <th className="px-3 py-2 font-semibold border-l border-slate-800">출력</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selectedProblem.examples.map((ex, idx) => (
-                    <tr key={idx} className="border-b last:border-b-0 border-slate-800/70 bg-slate-900/40">
-                      <td className="px-3 py-2 text-slate-200 break-all">{ex.input}</td>
-                      <td className="px-3 py-2 text-emerald-300 border-l border-slate-800 break-all">{ex.output}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          {/* 입출력 예 설명 */}
-          {selectedProblem.exampleNote && (
-            <section className="space-y-2 pt-2 border-t border-slate-800/80 pb-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-300">입출력 예 설명</h3>
-              <p className="text-slate-400 whitespace-pre-line">{selectedProblem.exampleNote}</p>
-            </section>
-          )}
+          {/* 하단 이전/다음 문제 빠른 탐색 바 */}
+          <div className="flex items-center justify-between px-3.5 py-2 bg-slate-900 border-t border-slate-800 shrink-0 gap-2">
+            <button
+              type="button"
+              disabled={!prevProblem}
+              onClick={() => prevProblem && onSelectProblem(prevProblem)}
+              className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 transition cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>이전 문제</span>
+            </button>
+            <span className="text-[11px] font-mono text-slate-500">
+              {currentIdx + 1} / {SAMPLE_PROBLEMS.length}
+            </span>
+            <button
+              type="button"
+              disabled={!nextProblem}
+              onClick={() => nextProblem && onSelectProblem(nextProblem)}
+              className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 transition cursor-pointer"
+            >
+              <span>다음 문제</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
     </aside>
