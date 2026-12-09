@@ -86,3 +86,33 @@
 ### 2) 해결 방법 (`v1.3` & `v1.5`)
 - **Git 히스토리 보안 초기화 (`v1.3`)**: 고아 브랜치(`git checkout --orphan`)로 깨끗한 루트 커밋을 생성하고 강제 Push(`git push -f`)하여 원격 저장소 이력에서 도메인 흔적을 원천 제거.
 - **DB 1NF~3NF 정규화 및 수직 분할 (`v1.5`)**: `profiles`, `languages`, `code_files`(메타데이터), `code_contents`(격리된 코드 본문) 4개 테이블로 분리하고 전 테이블에 소유자(`auth.uid()`) 기반 **RLS(Row Level Security)** 정책 적용 ([`docs/DATABASE_SCHEMA.md`](./DATABASE_SCHEMA.md) 참고).
+
+---
+
+## Case 6. EC2 서버가 정상 가동 중인데 `~100ms` 만에 "서버 비활성화 / 네트워크 오류"가 뜨던 문제 (PowerShell CP949 인코딩 깨짐 + 500 CORS 누락)
+
+### 1) 증상
+- EC2 인스턴스가 켜져 있고 `/health` 및 `OPTIONS /api/execute`(CORS 프리플라이트)는 모두 `HTTP 200 OK`를 반환함.
+- 그런데 브라우저에서 `실행` 또는 `예제 채점` 버튼을 누르면 15초 타임아웃이 아닌 **약 `94ms` 만에 즉시 `오류` 배지와 함께 `"서버가 비활성화되었거나 인터넷 연결이 불안정합니다."` 메시지가 출력**됨.
+
+### 2) 원인 진단
+1. **Nginx 및 WAS 컨테이너 로그 확인 (`docker logs ide-was-server`)**:
+   ```text
+   File "/app/app/main.py", line 187, in execute_code
+     if lang not in LANGUAGE_CONFIG:
+        ^^^^
+   NameError: name 'lang' is not defined
+   ```
+   - Nginx 로그에서는 `POST /api/execute HTTP/1.1" 500`이 기록됨.
+2. **소스 코드 라인 확인 (`nl -ba ~/ide-was/app/main.py`)**:
+   - Windows PowerShell 5.1에서 `Get-Content <script> | ssh ... bash` 파이프로 UTF-8 한글 주석이 포함된 스크립트를 EC2에 전송하는 과정에서, **PowerShell 기본 인코딩(CP949) 변환 오류로 주석 말미의 줄바꿈(`\n`)이 소실**됨.
+   - 이로 인해 다음 줄의 실행 코드(`lang = req.language.strip().lower()`)가 `# 3. ...` 한글 주석 안으로 말려 들어가 변수 선언이 누락됨.
+3. **왜 브라우저에는 HTTP 500이 아니라 "네트워크 오류"로 표시되었는가?**:
+   - FastAPI에서 `HTTPException`이 아닌 미처리 예외(`NameError`)가 발생하면 Starlette의 기본 `500 Internal Server Error`가 `CORSMiddleware` 응답 헤더(`Access-Control-Allow-Origin`) 없이 반환됨.
+   - 브라우저는 CORS 헤더가 없는 응답을 보안 정책상 차단하고 `fetch()`를 `TypeError: Failed to fetch`로 거부하므로, 프론트엔드의 `catch (error)` 블록에서 네트워크 오류 안내가 출력된 것임.
+
+### 3) 해결 방법 및 재발 방지 대책
+- **즉시 해결**: Windows에서 EC2로 소스 파일을 전송할 때 PowerShell 텍스트 파이프(`Get-Content | ssh`) 대신 **바이너리 원본 UTF-8을 그대로 보존하는 `scp`**로 `app/main.py`를 업로드한 뒤 `docker compose up -d --build was`로 재기동하여 즉시 정상화.
+- **재발 방지 원칙**:
+  1. 원격 서버 배포 시에는 항상 **`git pull`(Phase 2 `cloud-ide-backend` 레포지토리 기준)** 또는 **`scp`** 전송만 사용.
+  2. 배포 직후 컨테이너 내부에서 `python3 -m py_compile app/main.py` 또는 실제 `POST /api/execute` 스모크 테스트로 런타임 구문 오류 여부를 검증.
