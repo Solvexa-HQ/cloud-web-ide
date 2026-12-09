@@ -11,9 +11,9 @@
 본 레포지토리(`Solvexa-HQ/cloud-web-ide`)는 Solvexa-HQ 웹 코딩 플랫폼의 **1단계(Web IDE) 전용 레포지토리**로서, 에디터 UX·원격 코드 실행·클라우드 스니펫 저장 및 배포 자동화를 담당합니다.
 
 ### 주요 기능 상세
-- **다중 언어 코드 실행 (AWS EC2 샌드박스 연동)**
+- **다중 언어 코드 실행 및 표준 입력(`stdin`) 지원 ([Phase 2: `cloud-ide-backend`](https://github.com/Solvexa-HQ/cloud-ide-backend) 연동)**
   - **Python 3.11, Java 17 (OpenJDK), C++ (GCC), Kotlin 1.9** 총 4종 언어의 문법 하이라이팅(CodeMirror 6)과 언어별 기본 템플릿 코드를 제공합니다.
-  - 실행 요청 시 AWS EC2 백엔드 컨테이너 샌드박스(`/api/execute`)에서 격리 실행된 표준 출력/에러 결과를 실시간 콘솔에 표시합니다.
+  - 하단 콘솔에서 **`[실행 결과]` / `[입력값 (stdin)]`** 탭을 전환하여 `input()`, `Scanner`, `cin`, `readln()`용 테스트 입력을 안전하게 전달할 수 있으며, 실행 완료 시 **성공/오류/시간 초과 상태 배지**와 **실행 시간(`ms`)**을 표시합니다.
 - **사용자 인증 및 실행 권한 제어 (Supabase Auth)**
   - GitHub OAuth 소셜 로그인을 지원합니다.
   - 무분별한 서버 리소스 호출 및 비인가 사용자의 EC2 샌드박스 악용을 방지하기 위해, **로그인 전에는 실행 버튼(`disabled`) 및 단축키(`Ctrl+Enter`) 실행을 원천 차단**합니다.
@@ -57,7 +57,7 @@ fold-ide-web/
 │   ├── INFRA_AND_DEPLOYMENT.md       # S3/CloudFront 배포, GitHub Secrets, EC2 SSH 및 DuckDNS 설정 가이드
 │   ├── TROUBLESHOOTING.md            # 운영 중 발생한 인프라/캐시/보안 장애 원인 분석 및 해결 기록
 │   ├── COLLABORATION_GUIDE.md        # 로컬 개발 환경 구축(.env.example), 브랜치 전략 및 커밋 컨벤션
-│   └── CHANGELOG.md                  # v1.0 ~ v1.7 버전별 전체 상세 변경 이력 (원문 보존)
+│   └── CHANGELOG.md                  # v1.0 ~ v1.8 버전별 전체 상세 변경 이력 (원문 보존)
 ├── supabase/
 │   └── schema.sql                    # 정규화된 4대 테이블(profiles, languages, code_files, code_contents) 및 RLS 정책 SQL
 ├── dist/                             # 프로덕션 빌드 산출물 폴더 (S3 업로드 대상, Git 추적 제외)
@@ -97,8 +97,9 @@ fold-ide-web/
 | **[4. 인프라 운영 및 자동 배포 가이드 (`docs/INFRA_AND_DEPLOYMENT.md`)](./docs/INFRA_AND_DEPLOYMENT.md)** | AWS S3 정적 호스팅 및 버킷 정책 JSON, GitHub Actions 6대 Secrets 설정, CloudFront 24시간 캐시 정책 및 무효화(`/*`), EC2 SSH 접속 및 DuckDNS(`~/duckdns.sh`, `crontab`) 유동 IP 자동 갱신 전 과정 |
 | **[5. 트러블슈팅 기록 (`docs/TROUBLESHOOTING.md`)](./docs/TROUBLESHOOTING.md)** | CloudFront 24시간 캐시 미반영(쿼리스트링 무시), EC2 OFF 무한 대기, 유동 IP 단절, Supabase 일시 중지, Git 히스토리/DB 보안 이슈 해결 기록 |
 | **[6. 공동작업 및 로컬 개발 가이드 (`docs/COLLABORATION_GUIDE.md`)](./docs/COLLABORATION_GUIDE.md)** | 팀원용 로컬 설치 절차(`.env.example` → `.env`), 스크립트 실행법, 브랜치 전략(`main`, `feat/*`, `fix/*`) 및 커밋 메시지 컨벤션 |
-| **[7. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.7`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
-| **[8. Solvexa-HQ 전체 플랫폼 메인 허브 (`solvexa-platform`)](https://github.com/Solvexa-HQ/solvexa-platform)** | 그룹의 메인 진입점 레포지토리 (1단계 Web IDE + 2·3단계 전체 플랫폼 구조 안내) |
+| **[7. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.8`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
+| **[8. Solvexa-HQ 전체 플랫폼 메인 허브 (`solvexa-platform`)](https://github.com/Solvexa-HQ/solvexa-platform)** | 그룹의 메인 진입점 레포지토리 (Phase 1 Web IDE + Phase 2 백엔드 인프라 + Phase 3 채점 엔진 안내) |
+| **[9. Phase 2 백엔드 실행 서버 & 인프라 (`cloud-ide-backend`)](https://github.com/Solvexa-HQ/cloud-ide-backend)** | AWS EC2 FastAPI WAS, 4개 언어 비루트 Docker 샌드박스, Nginx HTTPS & DuckDNS 백엔드 전용 레포지토리 |
 
 ---
 
@@ -126,7 +127,8 @@ npm run dev
 
 > 각 버전의 수정 전/후 상세 비교와 설정 코드는 **[`docs/CHANGELOG.md`](./docs/CHANGELOG.md)** 에서 확인하실 수 있습니다.
 
-- **v1.7 (현재 버전)**: 전 계층(Frontend · Supabase DB · EC2 WAS · Docker Sandbox) 보안 하드닝 적용 — 백엔드 Supabase JWT 검증(`401`), Rate Limit(`429`), Command Injection 원천 차단(`CODE_B64` 환경변수 전달), 비루트(`65534:65534`)+읽기전용+`cap_drop ALL` 샌드박스, DB `CHECK` 제약(용량/경로순회/Null Byte 차단) 및 [`docs/SECURITY.md`](./docs/SECURITY.md) 문서화
+- **v1.8 (현재 버전)**: 표준 입력(**`stdin` 탭**) 지원, 실행 완료 시 **상태 배지(성공/오류/시간 초과) 및 실행 시간(`ms`)**·지우기 버튼 추가, EC2 백엔드 실행 서버 및 Docker 인프라를 **Phase 2 레포지토리([`Solvexa-HQ/cloud-ide-backend`](https://github.com/Solvexa-HQ/cloud-ide-backend))**로 정식 분리하고 그룹 메인 허브 재편
+- **v1.7**: 전 계층(Frontend · Supabase DB · EC2 WAS · Docker Sandbox) 보안 하드닝 적용 — 백엔드 Supabase JWT 검증(`401`), Rate Limit(`429`), Command Injection 원천 차단(`CODE_B64` 환경변수 전달), 비루트(`65534:65534`)+읽기전용+`cap_drop ALL` 샌드박스, DB `CHECK` 제약(용량/경로순회/Null Byte 차단) 및 [`docs/SECURITY.md`](./docs/SECURITY.md) 문서화
 - **v1.6.1**: 코딩테스트 문제 풀을 기존 4종 → **총 20종(Lv.1 8문제 / Lv.2 7문제 / Lv.3 5문제)**으로 대폭 확장(4개 언어별 풀이 스켈레톤 코드 제공)하고 문제 패널에 난이도별 문제 수 집계·검색어 초기화·이전/다음 문제 빠른 탐색 기능 추가
 - **v1.6**: 프로그래머스 스타일 3분할 코딩테스트 UI(좌측 문제 칸 / 우측 상단 코드 입력 칸 / 우측 하단 실행 결과 칸, 드래그 리사이즈 핸들) 및 모바일 대응 **왼쪽 상단 `문제` 확장 토글(검색·필터·상세 열람·기본 코드 불러오기)** 구현
 - **v1.5**: 지원 언어 4종(**Python 3.11, Java 17, C++ (GCC), Kotlin 1.9**) 개편 및 EC2 JVM 샌드박스 추가, 데이터베이스 정규화(1NF~3NF) 및 보안 격리 개편 (`profiles`, `languages`, `code_files`, `code_contents` 4개 테이블 분리, ERD 구조도 및 `supabase/schema.sql` 추가, 덮어쓰기/삭제 지원)

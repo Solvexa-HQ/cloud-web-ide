@@ -23,6 +23,10 @@ import {
   PanelLeftClose,
   FileCode2,
   RotateCcw,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  Eraser,
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import ProblemPanel from './components/ProblemPanel';
@@ -31,7 +35,8 @@ import ProblemPanel from './components/ProblemPanel';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 // 보안 입력 검증 상수 및 파일명 정제 유틸리티 (경로 순회·제어문자·용량 폭탄 사전 방어)
-const MAX_CODE_BYTES = 32 * 1024; // 32KB 제한
+const MAX_CODE_BYTES = 32 * 1024;  // 코드 최대 32KB 제한
+const MAX_STDIN_BYTES = 16 * 1024; // 표준 입력(stdin) 최대 16KB 제한
 const sanitizeFileTitle = (rawTitle) => {
   const cleaned = String(rawTitle ?? '')
     .replace(/\0/g, '')
@@ -76,10 +81,13 @@ const QUICK_SYMBOLS = [
 ];
 
 export default function App() {
-  // 에디터 및 실행 상태 관리
+  // 에디터, 표준 입력(stdin) 및 실행 결과/메타데이터 상태 관리
   const [language, setLanguage] = useState('python');
   const [code, setCode] = useState(DEFAULT_CODE.python);
+  const [stdinInput, setStdinInput] = useState('');
+  const [consoleTab, setConsoleTab] = useState('output'); // 'output' | 'stdin'
   const [output, setOutput] = useState('실행 결과가 여기에 표시됩니다.\n실행 버튼(또는 Ctrl+Enter)을 눌러 코드를 테스트하세요.');
+  const [execMeta, setExecMeta] = useState(null); // { status: 'success'|'error'|'timeout', exitCode, timeMs }
   const [isRunning, setIsRunning] = useState(false);
 
   // 반응형 레이아웃, 프로그래머스 스타일 3분할 패널 크기 및 모바일 가상 키보드 상태 관리
@@ -334,36 +342,52 @@ export default function App() {
     }
   };
 
-  // AWS EC2 컨테이너 샌드박스 서버로 코드 실행 요청 전송 (Supabase JWT 토큰 인증 포함)
+  // AWS EC2 컨테이너 샌드박스 서버로 코드 실행 요청 전송 (Supabase JWT 토큰 인증 + stdin 파이핑 포함)
   const handleExecute = useCallback(async () => {
     // 비로그인 상태에서는 코드 실행 차단
     if (!user) {
       setIsConsoleOpen(true);
+      setConsoleTab('output');
+      setExecMeta({ status: 'error', exitCode: 401, timeMs: null });
       setOutput('코드를 실행하려면 먼저 로그인해주세요.');
       return;
     }
     if (isRunning) return;
 
-    // 입력 코드 사전 보안 검증 (Null 바이트 및 32KB 용량 제한)
-    if (code.includes('\0')) {
+    // 입력 코드 및 표준 입력(stdin) 사전 보안 검증 (Null 바이트 및 용량 제한)
+    if (code.includes('\0') || stdinInput.includes('\0')) {
       setIsConsoleOpen(true);
+      setConsoleTab('output');
+      setExecMeta({ status: 'error', exitCode: 400, timeMs: null });
       setOutput('보안 오류: 허용되지 않는 제어 문자(Null Byte)가 포함되어 있습니다.');
       return;
     }
     if (new TextEncoder().encode(code).length > MAX_CODE_BYTES) {
       setIsConsoleOpen(true);
+      setConsoleTab('output');
+      setExecMeta({ status: 'error', exitCode: 413, timeMs: null });
       setOutput(`보안 제한: 코드 크기가 최대 허용 한도(${MAX_CODE_BYTES / 1024}KB)를 초과했습니다.`);
+      return;
+    }
+    if (new TextEncoder().encode(stdinInput).length > MAX_STDIN_BYTES) {
+      setIsConsoleOpen(true);
+      setConsoleTab('output');
+      setExecMeta({ status: 'error', exitCode: 413, timeMs: null });
+      setOutput(`보안 제한: 표준 입력(stdin) 크기가 최대 허용 한도(${MAX_STDIN_BYTES / 1024}KB)를 초과했습니다.`);
       return;
     }
 
     setIsRunning(true);
     setIsConsoleOpen(true);
+    setConsoleTab('output');
+    setExecMeta(null);
     setOutput('컨테이너 샌드박스에서 실행 중...');
 
     // 현재 로그인 세션의 JWT 액세스 토큰 추출 (백엔드 EC2 서버의 비인가 실행 차단 검증용)
     const { data: { session } } = await supabase.auth.getSession();
     const accessToken = session?.access_token;
     if (!accessToken) {
+      setExecMeta({ status: 'error', exitCode: 401, timeMs: null });
       setOutput('인증 세션이 만료되었습니다. 다시 로그인 후 실행해주세요.');
       setIsRunning(false);
       return;
@@ -372,6 +396,7 @@ export default function App() {
     // EC2 서버가 꺼져 있을 때 무한 대기를 방지하기 위한 타임아웃 설정 (Java/Kotlin 컴파일 시간을 고려해 15초 적용)
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
+    const clientStart = performance.now();
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/execute`, {
@@ -380,10 +405,11 @@ export default function App() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ language, code }),
+        body: JSON.stringify({ language, code, stdin: stdinInput }),
         signal: controller.signal,
       });
 
+      const fallbackMs = Math.round(performance.now() - clientStart);
       let data = {};
       try {
         data = await res.json();
@@ -392,10 +418,11 @@ export default function App() {
       }
 
       if (!res.ok) {
+        setExecMeta({ status: 'error', exitCode: res.status, timeMs: fallbackMs });
         if (res.status === 401) {
           setOutput('인증 실패: 로그인 세션이 만료되었거나 유효하지 않습니다. 다시 로그인해주세요.');
         } else if (res.status === 413) {
-          setOutput(`보안 제한: ${data.detail || '코드 크기가 허용 한도를 초과했습니다.'}`);
+          setOutput(`보안 제한: ${data.detail || '입력 크기가 허용 한도를 초과했습니다.'}`);
         } else if (res.status === 429) {
           setOutput(`요청 제한: ${data.detail || '잠시 후 다시 시도해주세요.'}`);
         } else if (res.status >= 502 && res.status <= 504) {
@@ -404,19 +431,26 @@ export default function App() {
           setOutput(`Error: ${data.detail || '서버 오류 발생'}`);
         }
       } else {
+        const exitCode = typeof data.exit_code === 'number' ? data.exit_code : 0;
+        const timeMs = typeof data.execution_time_ms === 'number' ? data.execution_time_ms : fallbackMs;
+        const status = exitCode === 0 ? 'success' : exitCode === 124 ? 'timeout' : 'error';
+        setExecMeta({ status, exitCode, timeMs });
         setOutput(data.output || '(출력값 없음)');
       }
     } catch (error) {
+      const fallbackMs = Math.round(performance.now() - clientStart);
       if (error.name === 'AbortError') {
+        setExecMeta({ status: 'timeout', exitCode: 124, timeMs: fallbackMs });
         setOutput('요청 시간이 초과되었습니다. 서버가 비활성화되었거나 인터넷 연결이 불안정합니다.');
       } else {
+        setExecMeta({ status: 'error', exitCode: null, timeMs: fallbackMs });
         setOutput('서버가 비활성화되었거나 인터넷 연결이 불안정합니다.\n(EC2 서버가 꺼져 있는지 확인하세요)');
       }
     } finally {
       clearTimeout(timeoutId);
       setIsRunning(false);
     }
-  }, [user, isRunning, language, code]);
+  }, [user, isRunning, language, code, stdinInput]);
 
   // 모바일 가상 키보드 올라올 때 화면 높이 및 콘솔창 자동 조절
   useEffect(() => {
@@ -682,7 +716,7 @@ export default function App() {
             </div>
           )}
 
-          {/* 하단: 실행 결과 칸 (프로그래머스 스타일로 코드 입력 칸 바로 아래에 배치) */}
+          {/* 하단: 실행 결과 & 표준 입력(stdin) 칸 (프로그래머스 스타일로 코드 입력 칸 바로 아래에 배치) */}
           <section
             style={isDesktop && isConsoleOpen ? { height: `${consoleHeightPx}px` } : undefined}
             className={`flex flex-col bg-slate-950 border-t border-slate-800 shrink-0 ${
@@ -690,33 +724,131 @@ export default function App() {
                 ? isConsoleOpen
                   ? isKeyboardOpen
                     ? 'h-28'
-                    : 'h-44'
+                    : 'h-48'
                   : 'h-9'
                 : isConsoleOpen
                   ? ''
                   : 'h-9'
             }`}
           >
-            <div
-              onClick={() => setIsConsoleOpen(!isConsoleOpen)}
-              className="flex items-center justify-between px-3.5 h-9 bg-slate-900 cursor-pointer select-none shrink-0 border-b border-slate-800/70"
-            >
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-300 truncate">
-                <Terminal className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>실행 결과</span>
+            <div className="flex items-center justify-between px-2.5 h-9 bg-slate-900 select-none shrink-0 border-b border-slate-800/70 gap-2">
+              {/* 좌측 탭: 실행 결과 / 표준 입력(stdin) */}
+              <div className="flex items-center gap-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConsoleTab('output');
+                    setIsConsoleOpen(true);
+                  }}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer ${
+                    consoleTab === 'output'
+                      ? 'bg-slate-800 text-slate-100 border border-slate-700'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  <Terminal className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>실행 결과</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConsoleTab('stdin');
+                    setIsConsoleOpen(true);
+                  }}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer ${
+                    consoleTab === 'stdin'
+                      ? 'bg-slate-800 text-indigo-300 border border-indigo-500/40'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  <span>입력값 (stdin)</span>
+                  {stdinInput.length > 0 && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" title="입력값 있음" />
+                  )}
+                </button>
               </div>
-              <div className="flex items-center gap-2 text-slate-400">
-                <span className="text-[11px] hidden sm:inline">
-                  {isConsoleOpen ? '접기' : '펼치기'}
-                </span>
-                {isConsoleOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+
+              {/* 우측: 실행 상태 배지 + 실행 시간(ms) + 지우기 + 접기/펼치기 */}
+              <div className="flex items-center gap-2 shrink-0">
+                {execMeta && (
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded border ${
+                        execMeta.status === 'success'
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          : execMeta.status === 'timeout'
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                            : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                      }`}
+                    >
+                      {execMeta.status === 'success' ? (
+                        <CheckCircle2 className="w-3 h-3" />
+                      ) : (
+                        <AlertCircle className="w-3 h-3" />
+                      )}
+                      <span>
+                        {execMeta.status === 'success'
+                          ? '성공'
+                          : execMeta.status === 'timeout'
+                            ? '시간 초과'
+                            : execMeta.exitCode !== null
+                              ? `오류 (${execMeta.exitCode})`
+                              : '오류'}
+                      </span>
+                    </span>
+
+                    {execMeta.timeMs !== null && (
+                      <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-slate-300 bg-slate-800/80 border border-slate-700 px-2 py-0.5 rounded">
+                        <Clock className="w-3 h-3 text-slate-400" />
+                        <span>{execMeta.timeMs}ms</span>
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (consoleTab === 'stdin') {
+                      setStdinInput('');
+                    } else {
+                      setOutput('');
+                      setExecMeta(null);
+                    }
+                  }}
+                  title={consoleTab === 'stdin' ? '입력값 비우기' : '출력 결과 지우기'}
+                  className="p-1 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded transition cursor-pointer"
+                >
+                  <Eraser className="w-3.5 h-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsConsoleOpen(!isConsoleOpen)}
+                  title={isConsoleOpen ? '콘솔 접기' : '콘솔 펼치기'}
+                  className="flex items-center gap-1 text-slate-400 hover:text-slate-100 p-1 rounded hover:bg-slate-800 transition cursor-pointer"
+                >
+                  {isConsoleOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                </button>
               </div>
             </div>
-            {isConsoleOpen && (
-              <pre className="flex-1 p-3.5 text-xs md:text-sm font-mono text-slate-300 overflow-y-auto whitespace-pre-wrap break-all bg-black/40">
-                {output}
-              </pre>
-            )}
+
+            {isConsoleOpen &&
+              (consoleTab === 'output' ? (
+                <pre className="flex-1 p-3.5 text-xs md:text-sm font-mono text-slate-300 overflow-y-auto whitespace-pre-wrap break-all bg-black/40 select-text">
+                  {output}
+                </pre>
+              ) : (
+                <textarea
+                  value={stdinInput}
+                  onChange={(e) => setStdinInput(e.target.value)}
+                  placeholder={
+                    '표준 입력(stdin) 테스트 값을 입력하세요. (예: 10 25)\nPython input(), Java Scanner, C++ cin, Kotlin readln()으로 전달됩니다.'
+                  }
+                  className="flex-1 w-full p-3.5 text-xs md:text-sm font-mono text-slate-200 placeholder-slate-500 bg-black/40 resize-none focus:outline-none select-text"
+                />
+              ))}
           </section>
         </div>
       </div>

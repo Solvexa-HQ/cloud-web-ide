@@ -6,7 +6,23 @@
 
 ---
 
-## v1.7 (현재 버전)
+## v1.8 (현재 버전)
+기존 **v1.7** 기준 **표준 입력(`stdin`) 실행 지원, 실행 시간(`ms`)·상태 배지 UI 추가, 그리고 EC2 백엔드 인프라의 Phase 2 전용 레포지토리 분리**가 반영되었습니다.
+
+1. **표준 입력(`stdin`) 파이핑 및 실행 메타데이터 표시 (`src/App.jsx` & EC2 WAS)**
+   - **기존 (v1.7)**: `input()`, `Scanner`, `cin`, `readln()` 등 표준 입력을 요구하는 코드 실행 시 입력값이 없어 EOF 에러가 발생했으며, 실행 소요 시간과 종료 상태를 한눈에 구분하기 어려웠음.
+   - **변경 (v1.8)**:
+     - 하단 콘솔 영역을 **`[실행 결과]` / `[입력값 (stdin)]`** 탭 구조로 개선하고 입력값 유무 표시(인디고 점) 및 지우기(`Eraser`) 버튼 추가.
+     - 백엔드에서 `STDIN_B64` 환경 변수로 표준 입력(최대 `16KB`, Null Byte 차단)을 안전하게 전달하여 `/workspace/input.txt`로 리다이렉션 실행 (Python/Java/C++/Kotlin 4개 언어 `stdin` 스모크 테스트 통과).
+     - 실행 완료 시 콘솔 헤더에 **종료 상태 배지**(`성공`, `오류 (Exit N)`, `시간 초과`)와 **실행 시간(`execution_time_ms`)**을 실시간 표시.
+
+2. **Phase 2 백엔드 레포지토리 분리 및 `Solvexa-HQ` 그룹 구조 재편**
+   - 코딩 문제 UI가 Phase 1(`cloud-web-ide`)에 통합됨에 따라, 기존 EC2 인스턴스 내부에만 존재하던 백엔드 실행 서버(`app/main.py`), `Dockerfile`, `jvm-sandbox/Dockerfile`, `docker-compose.yml`(`.env` 시크릿 분리), `nginx.conf.example`을 **[`Solvexa-HQ/cloud-ide-backend`](https://github.com/Solvexa-HQ/cloud-ide-backend)** 레포지토리(Phase 2)로 정식 분리 및 버전 관리화.
+   - 그룹 메인 허브(`Solvexa-HQ/solvexa-platform` 및 `Solvexa-HQ/.github`)의 3단계 로드맵을 `Phase 1(Web IDE & 문제 UI)` → `Phase 2(백엔드 & Docker 샌드박스)` → `Phase 3(코딩 검증 프로세스)` 구조로 최신화.
+
+---
+
+## v1.7
 기존 **v1.6.1** 기준 **임의의 사용자 코드 입력으로 발생할 수 있는 SQL Injection · Command Injection · 무단 RCE · 컨테이너 탈출 · DoS 공격에 대응하는 전 계층 보안 하드닝(Hardening)**이 반영되었습니다.
 
 1. **AWS EC2 백엔드 서버 보안 하드닝 (`~/ide-was/app/main.py`)**
