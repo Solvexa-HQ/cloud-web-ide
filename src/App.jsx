@@ -27,9 +27,12 @@ import {
   CheckCircle2,
   AlertCircle,
   Eraser,
+  ClipboardCheck,
+  XCircle,
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import ProblemPanel from './components/ProblemPanel';
+import { evaluateProblemOutput } from './utils/judgeEvaluator';
 
 // 환경 변수(.env)에서 AWS EC2 코드 실행 백엔드 서버 주소 로드
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -37,6 +40,25 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 // 보안 입력 검증 상수 및 파일명 정제 유틸리티 (경로 순회·제어문자·용량 폭탄 사전 방어)
 const MAX_CODE_BYTES = 32 * 1024;  // 코드 최대 32KB 제한
 const MAX_STDIN_BYTES = 16 * 1024; // 표준 입력(stdin) 최대 16KB 제한
+const SOLVED_STORAGE_PREFIX = 'solvexa_solved_problems_';
+
+const loadLocalSolvedIds = (userId) => {
+  try {
+    const raw = localStorage.getItem(`${SOLVED_STORAGE_PREFIX}${userId || 'guest'}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveLocalSolvedIds = (userId, ids) => {
+  try {
+    localStorage.setItem(`${SOLVED_STORAGE_PREFIX}${userId || 'guest'}`, JSON.stringify(ids));
+  } catch {
+    // 스토리지 쿼터 초과 등 무시
+  }
+};
 const sanitizeFileTitle = (rawTitle) => {
   const cleaned = String(rawTitle ?? '')
     .replace(/\0/g, '')
@@ -81,12 +103,13 @@ const QUICK_SYMBOLS = [
 ];
 
 export default function App() {
-  // 에디터, 표준 입력(stdin) 및 실행 결과/메타데이터 상태 관리
+  // 에디터, 표준 입력(stdin), 실행 결과 및 기초 채점 리포트 상태 관리
   const [language, setLanguage] = useState('python');
   const [code, setCode] = useState(DEFAULT_CODE.python);
   const [stdinInput, setStdinInput] = useState('');
   const [consoleTab, setConsoleTab] = useState('output'); // 'output' | 'stdin'
   const [output, setOutput] = useState('실행 결과가 여기에 표시됩니다.\n실행 버튼(또는 Ctrl+Enter)을 눌러 코드를 테스트하세요.');
+  const [judgeReport, setJudgeReport] = useState(null); // 예제 채점 결과 리포트
   const [execMeta, setExecMeta] = useState(null); // { status: 'success'|'error'|'timeout', exitCode, timeMs }
   const [isRunning, setIsRunning] = useState(false);
 
@@ -94,6 +117,7 @@ export default function App() {
   const [isDesktop, setIsDesktop] = useState(() => window.innerWidth >= 768);
   const [isProblemOpen, setIsProblemOpen] = useState(() => window.innerWidth >= 768);
   const [selectedProblem, setSelectedProblem] = useState(null);
+  const [solvedProblemIds, setSolvedProblemIds] = useState(() => loadLocalSolvedIds(null));
   const [problemWidthPct, setProblemWidthPct] = useState(40); // 데스크톱 좌측 문제 패널 너비(%)
   const [consoleHeightPx, setConsoleHeightPx] = useState(210); // 데스크톱 하단 실행 결과 칸 높이(px)
   const [isConsoleOpen, setIsConsoleOpen] = useState(true);
@@ -153,6 +177,47 @@ export default function App() {
     }
   }, []);
 
+  // 해결한 문제 목록 로드 (로컬 스토리지 + Supabase solved_problems 테이블 병합 동기화)
+  const fetchSolvedProblems = useCallback(async (userId) => {
+    const localIds = loadLocalSolvedIds(userId);
+    setSolvedProblemIds(localIds);
+    if (!userId) return;
+
+    const { data, error } = await supabase
+      .from('solved_problems')
+      .select('problem_id')
+      .eq('owner_id', userId);
+
+    if (!error && Array.isArray(data)) {
+      const merged = Array.from(new Set([...localIds, ...data.map((row) => Number(row.problem_id))]));
+      setSolvedProblemIds(merged);
+      saveLocalSolvedIds(userId, merged);
+    }
+  }, []);
+
+  // 문제 통과 시 해결 완료(✅) 상태 기록 (로컬 즉시 반영 + Supabase solved_problems 백그라운드 동기화)
+  const markProblemSolved = useCallback(async (problemId, langId) => {
+    const uid = user?.id || null;
+    setSolvedProblemIds((prev) => {
+      const next = prev.includes(problemId) ? prev : [...prev, problemId];
+      saveLocalSolvedIds(uid, next);
+      return next;
+    });
+
+    if (uid) {
+      await ensureUserProfile(user);
+      await supabase.from('solved_problems').upsert(
+        {
+          owner_id: uid,
+          problem_id: problemId,
+          language_id: langId,
+          solved_at: new Date().toISOString(),
+        },
+        { onConflict: 'owner_id,problem_id' }
+      );
+    }
+  }, [user, ensureUserProfile]);
+
   // 초기 세션 확인 및 인증 상태 변경 구독
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -161,6 +226,9 @@ export default function App() {
       if (currentUser) {
         ensureUserProfile(currentUser);
         fetchSnippets(currentUser.id);
+        fetchSolvedProblems(currentUser.id);
+      } else {
+        setSolvedProblemIds(loadLocalSolvedIds(null));
       }
     });
 
@@ -170,13 +238,15 @@ export default function App() {
       if (currentUser) {
         ensureUserProfile(currentUser);
         fetchSnippets(currentUser.id);
+        fetchSolvedProblems(currentUser.id);
       } else {
         setSnippets([]);
+        setSolvedProblemIds(loadLocalSolvedIds(null));
       }
     });
 
     return () => subscription.unsubscribe();
-  }, [ensureUserProfile, fetchSnippets]);
+  }, [ensureUserProfile, fetchSnippets, fetchSolvedProblems]);
 
   // 데스크톱/모바일(폴더블 펼침/접힘 포함) 화면 너비 변화 감지
   useEffect(() => {
@@ -342,22 +412,28 @@ export default function App() {
     }
   };
 
-  // AWS EC2 컨테이너 샌드박스 서버로 코드 실행 요청 전송 (Supabase JWT 토큰 인증 + stdin 파이핑 포함)
-  const handleExecute = useCallback(async () => {
+  // AWS EC2 컨테이너 샌드박스 서버로 코드 실행 또는 문제 예제 채점 요청 전송
+  const runCodeRequest = useCallback(async ({ judgeMode = false } = {}) => {
     // 비로그인 상태에서는 코드 실행 차단
     if (!user) {
       setIsConsoleOpen(true);
       setConsoleTab('output');
+      setJudgeReport(null);
       setExecMeta({ status: 'error', exitCode: 401, timeMs: null });
       setOutput('코드를 실행하려면 먼저 로그인해주세요.');
       return;
     }
     if (isRunning) return;
+    if (judgeMode && !selectedProblem) {
+      setIsProblemOpen(true);
+      return;
+    }
 
     // 입력 코드 및 표준 입력(stdin) 사전 보안 검증 (Null 바이트 및 용량 제한)
     if (code.includes('\0') || stdinInput.includes('\0')) {
       setIsConsoleOpen(true);
       setConsoleTab('output');
+      setJudgeReport(null);
       setExecMeta({ status: 'error', exitCode: 400, timeMs: null });
       setOutput('보안 오류: 허용되지 않는 제어 문자(Null Byte)가 포함되어 있습니다.');
       return;
@@ -365,13 +441,15 @@ export default function App() {
     if (new TextEncoder().encode(code).length > MAX_CODE_BYTES) {
       setIsConsoleOpen(true);
       setConsoleTab('output');
+      setJudgeReport(null);
       setExecMeta({ status: 'error', exitCode: 413, timeMs: null });
       setOutput(`보안 제한: 코드 크기가 최대 허용 한도(${MAX_CODE_BYTES / 1024}KB)를 초과했습니다.`);
       return;
     }
-    if (new TextEncoder().encode(stdinInput).length > MAX_STDIN_BYTES) {
+    if (!judgeMode && new TextEncoder().encode(stdinInput).length > MAX_STDIN_BYTES) {
       setIsConsoleOpen(true);
       setConsoleTab('output');
+      setJudgeReport(null);
       setExecMeta({ status: 'error', exitCode: 413, timeMs: null });
       setOutput(`보안 제한: 표준 입력(stdin) 크기가 최대 허용 한도(${MAX_STDIN_BYTES / 1024}KB)를 초과했습니다.`);
       return;
@@ -380,8 +458,9 @@ export default function App() {
     setIsRunning(true);
     setIsConsoleOpen(true);
     setConsoleTab('output');
+    setJudgeReport(null);
     setExecMeta(null);
-    setOutput('컨테이너 샌드박스에서 실행 중...');
+    setOutput(judgeMode ? `#${selectedProblem.id} 예제 테스트 케이스 채점 중...` : '컨테이너 샌드박스에서 실행 중...');
 
     // 현재 로그인 세션의 JWT 액세스 토큰 추출 (백엔드 EC2 서버의 비인가 실행 차단 검증용)
     const { data: { session } } = await supabase.auth.getSession();
@@ -405,7 +484,7 @@ export default function App() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ language, code, stdin: stdinInput }),
+        body: JSON.stringify({ language, code, stdin: judgeMode ? '' : stdinInput }),
         signal: controller.signal,
       });
 
@@ -433,9 +512,25 @@ export default function App() {
       } else {
         const exitCode = typeof data.exit_code === 'number' ? data.exit_code : 0;
         const timeMs = typeof data.execution_time_ms === 'number' ? data.execution_time_ms : fallbackMs;
-        const status = exitCode === 0 ? 'success' : exitCode === 124 ? 'timeout' : 'error';
-        setExecMeta({ status, exitCode, timeMs });
-        setOutput(data.output || '(출력값 없음)');
+        const rawOut = data.output || '';
+
+        if (judgeMode && selectedProblem) {
+          const report = evaluateProblemOutput(selectedProblem, rawOut, exitCode);
+          setJudgeReport(report);
+          setOutput(rawOut || '(출력값 없음)');
+          if (exitCode === 124) {
+            setExecMeta({ status: 'timeout', exitCode: 124, timeMs });
+          } else if (report.allPassed) {
+            setExecMeta({ status: 'success', exitCode: 0, timeMs });
+            markProblemSolved(selectedProblem.id, language);
+          } else {
+            setExecMeta({ status: 'error', exitCode, timeMs });
+          }
+        } else {
+          const status = exitCode === 0 ? 'success' : exitCode === 124 ? 'timeout' : 'error';
+          setExecMeta({ status, exitCode, timeMs });
+          setOutput(rawOut || '(출력값 없음)');
+        }
       }
     } catch (error) {
       const fallbackMs = Math.round(performance.now() - clientStart);
@@ -450,7 +545,10 @@ export default function App() {
       clearTimeout(timeoutId);
       setIsRunning(false);
     }
-  }, [user, isRunning, language, code, stdinInput]);
+  }, [user, isRunning, language, code, stdinInput, selectedProblem, markProblemSolved]);
+
+  const handleExecute = useCallback(() => runCodeRequest({ judgeMode: false }), [runCodeRequest]);
+  const handleJudgeProblem = useCallback(() => runCodeRequest({ judgeMode: true }), [runCodeRequest]);
 
   // 모바일 가상 키보드 올라올 때 화면 높이 및 콘솔창 자동 조절
   useEffect(() => {
@@ -572,6 +670,20 @@ export default function App() {
             <Keyboard className="w-4 h-4" />
           </button>
 
+          {/* 예제 채점 버튼 (문제가 열려 있을 때 활성화, 로그인 필요) */}
+          {selectedProblem && (
+            <button
+              onClick={handleJudgeProblem}
+              disabled={!user || isRunning}
+              title={!user ? '로그인이 필요합니다' : `#${selectedProblem.id} 입출력 예제 자동 채점`}
+              className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs md:text-sm font-semibold px-2.5 md:px-3 py-1.5 rounded shadow transition cursor-pointer"
+            >
+              {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <ClipboardCheck className="w-4 h-4" />}
+              <span className="hidden sm:inline">예제 채점</span>
+              <span className="sm:hidden">채점</span>
+            </button>
+          )}
+
           {/* 코드 실행 버튼 (로그인 전 또는 실행 중일 때 비활성화) */}
           <button
             onClick={handleExecute}
@@ -593,6 +705,7 @@ export default function App() {
             <div style={{ width: `${problemWidthPct}%` }} className="h-full shrink-0 border-r border-slate-800 overflow-hidden">
               <ProblemPanel
                 selectedProblem={selectedProblem}
+                solvedProblemIds={solvedProblemIds}
                 onSelectProblem={setSelectedProblem}
                 onApplyStarterCode={handleApplyStarterCode}
                 onClose={() => setIsProblemOpen(false)}
@@ -619,6 +732,7 @@ export default function App() {
             <div className="w-[88%] max-w-md h-full shadow-2xl border-r border-slate-700 overflow-hidden bg-slate-900">
               <ProblemPanel
                 selectedProblem={selectedProblem}
+                solvedProblemIds={solvedProblemIds}
                 onSelectProblem={setSelectedProblem}
                 onApplyStarterCode={handleApplyStarterCode}
                 onClose={() => setIsProblemOpen(false)}
@@ -814,6 +928,7 @@ export default function App() {
                       setStdinInput('');
                     } else {
                       setOutput('');
+                      setJudgeReport(null);
                       setExecMeta(null);
                     }
                   }}
@@ -836,9 +951,85 @@ export default function App() {
 
             {isConsoleOpen &&
               (consoleTab === 'output' ? (
-                <pre className="flex-1 p-3.5 text-xs md:text-sm font-mono text-slate-300 overflow-y-auto whitespace-pre-wrap break-all bg-black/40 select-text">
-                  {output}
-                </pre>
+                judgeReport ? (
+                  <div className="flex-1 p-3.5 overflow-y-auto space-y-2.5 bg-black/40 select-text text-xs font-mono">
+                    {/* 채점 총평 배너 */}
+                    <div
+                      className={`flex items-center justify-between px-3 py-2 rounded-lg border ${
+                        judgeReport.allPassed
+                          ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200'
+                          : 'bg-rose-950/40 border-rose-500/40 text-rose-200'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 font-semibold">
+                        {judgeReport.allPassed ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        ) : (
+                          <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                        )}
+                        <span>
+                          {judgeReport.allPassed
+                            ? `🎉 #${judgeReport.problemId} 모든 예제 통과! (풀이 완료 기록됨)`
+                            : judgeReport.errorExitCode !== 0
+                              ? `실행/컴파일 오류 (Exit ${judgeReport.errorExitCode})`
+                              : `#${judgeReport.problemId} 일부 예제 실패 (${judgeReport.passedCount} / ${judgeReport.totalCount} 통과)`}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-bold">
+                        {judgeReport.passedCount} / {judgeReport.totalCount} PASS
+                      </span>
+                    </div>
+
+                    {/* 컴파일/런타임 에러 시 원문 출력 */}
+                    {judgeReport.errorExitCode !== 0 ? (
+                      <pre className="p-2.5 rounded bg-slate-950 border border-slate-800 text-rose-300 whitespace-pre-wrap break-all">
+                        {judgeReport.rawOutput || '(오류 메시지 없음)'}
+                      </pre>
+                    ) : (
+                      /* 개별 테스트케이스 PASS/FAIL 대조 카드 */
+                      <div className="space-y-1.5">
+                        {judgeReport.cases.map((tc) => (
+                          <div
+                            key={tc.index}
+                            className={`p-2.5 rounded-lg border ${
+                              tc.passed
+                                ? 'bg-slate-900/70 border-emerald-500/30'
+                                : 'bg-slate-900/80 border-rose-500/30'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="font-semibold text-slate-200">테스트 {tc.index}</span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                  tc.passed
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : 'bg-rose-500/20 text-rose-300'
+                                }`}
+                              >
+                                {tc.passed ? '통과 (PASS)' : '실패 (FAIL)'}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                              <div className="text-slate-400 break-all">
+                                기댓값: <span className="text-emerald-300">{tc.expected}</span>
+                              </div>
+                              <div className="text-slate-400 break-all">
+                                출력값:{' '}
+                                <span className={tc.passed ? 'text-slate-200' : 'text-rose-300'}>
+                                  {tc.actual}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <pre className="flex-1 p-3.5 text-xs md:text-sm font-mono text-slate-300 overflow-y-auto whitespace-pre-wrap break-all bg-black/40 select-text">
+                    {output}
+                  </pre>
+                )
               ) : (
                 <textarea
                   value={stdinInput}

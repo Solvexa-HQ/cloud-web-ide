@@ -6,7 +6,24 @@
 
 ---
 
-## v1.8 (현재 버전)
+## v1.9 (현재 버전)
+기존 **v1.8** 기준 **Phase 3 Stage 1 기초 채점(원클릭 예제 PASS/FAIL 검증), 풀이 완료(✅) 기록 및 해결률 UI, 그리고 Phase 3 채점 설계 문서 전용 레포지토리(`Solvexa-HQ/code-judge-engine`) 구축**이 반영되었습니다.
+
+1. **원클릭 예제 채점 및 PASS/FAIL 리포트 UI 구현 (`src/utils/judgeEvaluator.js`, `src/App.jsx`, `src/data/sampleProblems.js`)**
+   - 20개 전 문제에 `expectedOutputs` 배열을 정의하고, 4개 언어(`Python`, `Java`, `C++`, `Kotlin`) 기본 코드의 출력 형식을 한 줄에 1테스트케이스씩 출력되도록 통일.
+   - 언어별 출력 포맷 차이(따옴표, 콤마 공백, `True`/`true` 대소문자)를 흡수하는 `normalizeOutputValue` 및 `evaluateProblemOutput` 구현.
+   - 문제가 선택되어 있을 때 상단에 **`예제 채점`** 버튼을 제공하고, 실행 결과를 대조해 콘솔에 **`테스트 N: 통과 (PASS)` / `실패 (FAIL)` — 기댓값 vs 출력값** 리포트 카드를 표시.
+
+2. **풀이 완료(✅) 기록 및 해결률 진행 바 구현 (`src/components/ProblemPanel.jsx`, `supabase/schema.sql`)**
+   - 모든 예제를 통과하면 로컬 스토리지(`solvexa_solved_problems_*`)에 즉시 저장하고, 로그인 사용자는 Supabase `solved_problems` 테이블(RLS 소유자 격리 적용)과 동기화.
+   - 문제 패널 상단에 **풀이 진행률 바(`N / 20 해결 · %`)**, 풀이 상태 필터(`전체` / `미해결` / `✅ 해결됨`), 각 문제 카드 및 상세 화면의 **`✅ 완료`** 배지 추가.
+
+3. **Phase 3 채점 설계 문서 레포지토리 신설 (`Solvexa-HQ/code-judge-engine`)**
+   - Stage 1(기초 출력 비교) → Stage 2(서버 측 테스트 하네스 주입 검증) → Stage 3(비동기 채점 큐 & 정밀 측정) 진화 아키텍처, 6대 판정 코드(`AC/WA/TLE/MLE/RE/CE`) 기준, 제출 DB 확장 ERD를 정리한 문서 전용 레포지토리를 신설하고 그룹 메인 허브에 연동.
+
+---
+
+## v1.8
 기존 **v1.7** 기준 **표준 입력(`stdin`) 실행 지원, 실행 시간(`ms`)·상태 배지 UI 추가, 그리고 EC2 백엔드 인프라의 Phase 2 전용 레포지토리 분리**가 반영되었습니다.
 
 1. **표준 입력(`stdin`) 파이핑 및 실행 메타데이터 표시 (`src/App.jsx` & EC2 WAS)**

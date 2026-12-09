@@ -1,5 +1,6 @@
-// 1단계 Web IDE 내 문제 패널 연동용 코딩테스트 문제 데이터 (총 20문제: Lv.1 8문제, Lv.2 7문제, Lv.3 5문제)
-// (추후 2단계 코딩 문제 사이트 구축 시 Supabase problems 테이블 API로 대체 가능)
+// 1단계 Web IDE 내 문제 패널 및 기초 예제 채점용 코딩테스트 문제 데이터 (총 20문제)
+// 각 문제의 starterCode는 examples 순서대로 한 줄에 하나씩 결과를 출력하도록 통일되어 있으며,
+// expectedOutputs 배열과 1:1 비교(정규화 매칭)하여 PASS/FAIL을 판정합니다.
 
 export const SAMPLE_PROBLEMS = [
   // ===================== Lv.1 (8문제) =====================
@@ -22,13 +23,14 @@ export const SAMPLE_PROBLEMS = [
       { input: 'nums = [3, 2, 4], target = 6', output: '[1, 2]' },
       { input: 'nums = [3, 3], target = 6', output: '[0, 1]' },
     ],
+    expectedOutputs: ['[0, 1]', '[1, 2]', '[0, 1]'],
     exampleNote:
       '입출력 예 #1: nums[0] + nums[1] = 2 + 7 = 9 이므로 [0, 1]을 반환합니다.\n입출력 예 #2: nums[1] + nums[2] = 2 + 4 = 6 이므로 [1, 2]를 반환합니다.',
     starterCode: {
-      python: `def solution(nums, target):\n    # TODO: 해시 맵을 활용해 O(N)으로 풀어보세요.\n    return []\n\n# 테스트 실행\nprint(solution([2, 7, 11, 15], 9))  # 기대값: [0, 1]\nprint(solution([3, 2, 4], 6))       # 기대값: [1, 2]\n`,
-      java: `import java.util.*;\n\npublic class Main {\n    public static int[] solution(int[] nums, int target) {\n        // TODO: HashMap을 활용해 두 인덱스를 반환하세요.\n        return new int[]{};\n    }\n\n    public static void main(String[] args) {\n        System.out.println(Arrays.toString(solution(new int[]{2, 7, 11, 15}, 9)));\n        System.out.println(Arrays.toString(solution(new int[]{3, 2, 4}, 6)));\n    }\n}\n`,
-      cpp: `#include <iostream>\n#include <vector>\n#include <unordered_map>\nusing namespace std;\n\nvector<int> solution(const vector<int>& nums, int target) {\n    // TODO: unordered_map을 활용해 두 인덱스를 반환하세요.\n    return {};\n}\n\nint main() {\n    auto res = solution({2, 7, 11, 15}, 9);\n    if (res.size() == 2) cout << "[" << res[0] << ", " << res[1] << "]" << endl;\n    else cout << "[]" << endl;\n    return 0;\n}\n`,
-      kotlin: `fun solution(nums: IntArray, target: Int): List<Int> {\n    // TODO: mutableMapOf를 활용해 두 인덱스를 반환하세요.\n    return emptyList()\n}\n\nfun main() {\n    println(solution(intArrayOf(2, 7, 11, 15), 9))\n    println(solution(intArrayOf(3, 2, 4), 6))\n}\n`,
+      python: `def solution(nums, target):\n    # TODO: 해시 맵을 활용해 O(N)으로 풀어보세요.\n    return []\n\n# 예제 검증 실행 (각 테스트 결과를 한 줄씩 출력)\nprint(solution([2, 7, 11, 15], 9))\nprint(solution([3, 2, 4], 6))\nprint(solution([3, 3], 6))\n`,
+      java: `import java.util.*;\n\npublic class Main {\n    public static int[] solution(int[] nums, int target) {\n        // TODO: HashMap을 활용해 두 인덱스를 반환하세요.\n        return new int[]{};\n    }\n\n    public static void main(String[] args) {\n        System.out.println(Arrays.toString(solution(new int[]{2, 7, 11, 15}, 9)));\n        System.out.println(Arrays.toString(solution(new int[]{3, 2, 4}, 6)));\n        System.out.println(Arrays.toString(solution(new int[]{3, 3}, 6)));\n    }\n}\n`,
+      cpp: `#include <iostream>\n#include <vector>\n#include <unordered_map>\nusing namespace std;\n\nvector<int> solution(const vector<int>& nums, int target) {\n    // TODO: unordered_map을 활용해 두 인덱스를 반환하세요.\n    return {};\n}\n\nvoid printVec(const vector<int>& v) {\n    cout << "[";\n    for (size_t i = 0; i < v.size(); i++) cout << v[i] << (i + 1 < v.size() ? ", " : "");\n    cout << "]" << endl;\n}\n\nint main() {\n    printVec(solution({2, 7, 11, 15}, 9));\n    printVec(solution({3, 2, 4}, 6));\n    printVec(solution({3, 3}, 6));\n    return 0;\n}\n`,
+      kotlin: `fun solution(nums: IntArray, target: Int): List<Int> {\n    // TODO: mutableMapOf를 활용해 두 인덱스를 반환하세요.\n    return emptyList()\n}\n\nfun main() {\n    println(solution(intArrayOf(2, 7, 11, 15), 9))\n    println(solution(intArrayOf(3, 2, 4), 6))\n    println(solution(intArrayOf(3, 3), 6))\n}\n`,
     },
   },
   {
@@ -49,13 +51,14 @@ export const SAMPLE_PROBLEMS = [
       { input: '")()("', output: 'false' },
       { input: '"(()("', output: 'false' },
     ],
+    expectedOutputs: ['true', 'true', 'false', 'false'],
     exampleNote:
       '여는 괄호와 닫는 괄호의 개수가 같더라도 닫는 괄호가 먼저 나오는 경우 올바른 괄호가 아닙니다.',
     starterCode: {
-      python: `def solution(s):\n    # TODO: 스택 또는 카운터를 이용해 올바른 괄호인지 판별하세요.\n    return False\n\nfor tc in ["()()", "(())()", ")()(", "(()("]:\n    print(tc, "->", solution(tc))\n`,
-      java: `public class Main {\n    public static boolean solution(String s) {\n        // TODO: 올바른 괄호 여부를 반환하세요.\n        return false;\n    }\n\n    public static void main(String[] args) {\n        String[] tests = {"()()", "(())()", ")()(", "(()("};\n        for (String tc : tests) {\n            System.out.println(tc + " -> " + solution(tc));\n        }\n    }\n}\n`,
-      cpp: `#include <iostream>\n#include <string>\nusing namespace std;\n\nbool solution(const string& s) {\n    // TODO: 올바른 괄호 여부를 반환하세요.\n    return false;\n}\n\nint main() {\n    for (string tc : {"()()", "(())()", ")()(", "(()("}) {\n        cout << tc << " -> " << (solution(tc) ? "true" : "false") << endl;\n    }\n    return 0;\n}\n`,
-      kotlin: `fun solution(s: String): Boolean {\n    // TODO: 올바른 괄호 여부를 반환하세요.\n    return false\n}\n\nfun main() {\n    listOf("()()", "(())()", ")()(", "(()(").forEach { tc ->\n        println("$tc -> \${solution(tc)}")\n    }\n}\n`,
+      python: `def solution(s):\n    # TODO: 스택 또는 카운터를 이용해 올바른 괄호인지 판별하세요.\n    return False\n\nfor tc in ["()()", "(())()", ")()(", "(()("]:\n    print(solution(tc))\n`,
+      java: `public class Main {\n    public static boolean solution(String s) {\n        // TODO: 올바른 괄호 여부를 반환하세요.\n        return false;\n    }\n\n    public static void main(String[] args) {\n        String[] tests = {"()()", "(())()", ")()(", "(()("};\n        for (String tc : tests) {\n            System.out.println(solution(tc));\n        }\n    }\n}\n`,
+      cpp: `#include <iostream>\n#include <string>\nusing namespace std;\n\nbool solution(const string& s) {\n    // TODO: 올바른 괄호 여부를 반환하세요.\n    return false;\n}\n\nint main() {\n    for (string tc : {"()()", "(())()", ")()(", "(()("}) {\n        cout << (solution(tc) ? "true" : "false") << endl;\n    }\n    return 0;\n}\n`,
+      kotlin: `fun solution(s: String): Boolean {\n    // TODO: 올바른 괄호 여부를 반환하세요.\n    return false\n}\n\nfun main() {\n    listOf("()()", "(())()", ")()(", "(()(").forEach { tc ->\n        println(solution(tc))\n    }\n}\n`,
     },
   },
   {
@@ -72,9 +75,10 @@ export const SAMPLE_PROBLEMS = [
       '참가자 중에는 동명이인이 있을 수 있습니다.',
     ],
     examples: [
-      { input: 'participant = ["leo", "kiki", "eden"], completion = ["eden", "kiki"]', output: '"leo"' },
-      { input: 'participant = ["mislav", "stanko", "mislav", "ana"], completion = ["stanko", "ana", "mislav"]', output: '"mislav"' },
+      { input: 'participant = ["leo", "kiki", "eden"], completion = ["eden", "kiki"]', output: 'leo' },
+      { input: 'participant = ["mislav", "stanko", "mislav", "ana"], completion = ["stanko", "ana", "mislav"]', output: 'mislav' },
     ],
+    expectedOutputs: ['leo', 'mislav'],
     exampleNote:
       '입출력 예 #2: "mislav"는 참가자 명단에 두 명이 있지만 완주자 명단에는 한 명만 있으므로 한 명은 완주하지 못했습니다.',
     starterCode: {
@@ -100,12 +104,13 @@ export const SAMPLE_PROBLEMS = [
     examples: [
       { input: 'array = [1, 5, 2, 6, 3, 7, 4], commands = [[2, 5, 3], [4, 4, 1], [1, 7, 3]]', output: '[5, 6, 3]' },
     ],
+    expectedOutputs: ['[5, 6, 3]'],
     exampleNote:
       '[1, 5, 2, 6, 3, 7, 4]를 2번째부터 5번째까지 자르면 [5, 2, 6, 3]이며, 정렬 후 [2, 3, 5, 6]의 3번째 숫자는 5입니다.',
     starterCode: {
       python: `def solution(array, commands):\n    # TODO: 각 [i, j, k] 명령 결과를 리스트로 반환하세요.\n    return []\n\nprint(solution([1, 5, 2, 6, 3, 7, 4], [[2, 5, 3], [4, 4, 1], [1, 7, 3]]))\n`,
       java: `import java.util.*;\n\npublic class Main {\n    public static int[] solution(int[] array, int[][] commands) {\n        // TODO: 각 명령의 K번째 수를 반환하세요.\n        return new int[]{};\n    }\n\n    public static void main(String[] args) {\n        int[] arr = {1, 5, 2, 6, 3, 7, 4};\n        int[][] cmds = {{2, 5, 3}, {4, 4, 1}, {1, 7, 3}};\n        System.out.println(Arrays.toString(solution(arr, cmds)));\n    }\n}\n`,
-      cpp: `#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nvector<int> solution(vector<int> array, vector<vector<int>> commands) {\n    // TODO: 각 명령의 K번째 수를 반환하세요.\n    return {};\n}\n\nint main() {\n    auto res = solution({1, 5, 2, 6, 3, 7, 4}, {{2, 5, 3}, {4, 4, 1}, {1, 7, 3}});\n    for (int x : res) cout << x << " ";\n    cout << endl;\n    return 0;\n}\n`,
+      cpp: `#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nvector<int> solution(vector<int> array, vector<vector<int>> commands) {\n    // TODO: 각 명령의 K번째 수를 반환하세요.\n    return {};\n}\n\nint main() {\n    auto res = solution({1, 5, 2, 6, 3, 7, 4}, {{2, 5, 3}, {4, 4, 1}, {1, 7, 3}});\n    cout << "[";\n    for (size_t i = 0; i < res.size(); i++) cout << res[i] << (i + 1 < res.size() ? ", " : "");\n    cout << "]" << endl;\n    return 0;\n}\n`,
       kotlin: `fun solution(array: IntArray, commands: Array<IntArray>): List<Int> {\n    // TODO: 각 명령의 K번째 수를 반환하세요.\n    return emptyList()\n}\n\nfun main() {\n    val arr = intArrayOf(1, 5, 2, 6, 3, 7, 4)\n    val cmds = arrayOf(intArrayOf(2, 5, 3), intArrayOf(4, 4, 1), intArrayOf(1, 7, 3))\n    println(solution(arr, cmds))\n}\n`,
     },
   },
@@ -126,13 +131,14 @@ export const SAMPLE_PROBLEMS = [
       { input: '"race a car"', output: 'false' },
       { input: '" "', output: 'true' },
     ],
+    expectedOutputs: ['true', 'false', 'true'],
     exampleNote:
       '입출력 예 #1: 특수문자와 공백을 제거하고 소문자로 변환하면 "amanaplanacanalpanama"가 되어 회문입니다.',
     starterCode: {
-      python: `def solution(s):\n    # TODO: 영숫자만 추출하거나 투 포인터로 팰린드롬을 판별하세요.\n    return False\n\nfor tc in ["A man, a plan, a canal: Panama", "race a car", " "]:\n    print(tc, "->", solution(tc))\n`,
-      java: `public class Main {\n    public static boolean solution(String s) {\n        // TODO: 투 포인터를 이용해 팰린드롬 여부를 반환하세요.\n        return false;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution("A man, a plan, a canal: Panama"));\n        System.out.println(solution("race a car"));\n    }\n}\n`,
-      cpp: `#include <iostream>\n#include <string>\n#include <cctype>\nusing namespace std;\n\nbool solution(const string& s) {\n    // TODO: 투 포인터를 이용해 팰린드롬 여부를 반환하세요.\n    return false;\n}\n\nint main() {\n    cout << boolalpha << solution("A man, a plan, a canal: Panama") << endl;\n    cout << boolalpha << solution("race a car") << endl;\n    return 0;\n}\n`,
-      kotlin: `fun solution(s: String): Boolean {\n    // TODO: 투 포인터로 팰린드롬 여부를 반환하세요.\n    return false\n}\n\nfun main() {\n    println(solution("A man, a plan, a canal: Panama"))\n    println(solution("race a car"))\n}\n`,
+      python: `def solution(s):\n    # TODO: 영숫자만 추출하거나 투 포인터로 팰린드롬을 판별하세요.\n    return False\n\nfor tc in ["A man, a plan, a canal: Panama", "race a car", " "]:\n    print(solution(tc))\n`,
+      java: `public class Main {\n    public static boolean solution(String s) {\n        // TODO: 투 포인터를 이용해 팰린드롬 여부를 반환하세요.\n        return false;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution("A man, a plan, a canal: Panama"));\n        System.out.println(solution("race a car"));\n        System.out.println(solution(" "));\n    }\n}\n`,
+      cpp: `#include <iostream>\n#include <string>\n#include <cctype>\nusing namespace std;\n\nbool solution(const string& s) {\n    // TODO: 투 포인터를 이용해 팰린드롬 여부를 반환하세요.\n    return false;\n}\n\nint main() {\n    cout << boolalpha << solution("A man, a plan, a canal: Panama") << endl;\n    cout << boolalpha << solution("race a car") << endl;\n    cout << boolalpha << solution(" ") << endl;\n    return 0;\n}\n`,
+      kotlin: `fun solution(s: String): Boolean {\n    // TODO: 투 포인터로 팰린드롬 여부를 반환하세요.\n    return false\n}\n\nfun main() {\n    println(solution("A man, a plan, a canal: Panama"))\n    println(solution("race a car"))\n    println(solution(" "))\n}\n`,
     },
   },
   {
@@ -152,10 +158,11 @@ export const SAMPLE_PROBLEMS = [
       { input: 'd = [1, 3, 2, 5, 4], budget = 9', output: '3' },
       { input: 'd = [2, 2, 3, 3], budget = 10', output: '4' },
     ],
+    expectedOutputs: ['3', '4'],
     exampleNote:
       '입출력 예 #1: 금액이 작은 부서부터 선택(1 + 2 + 3 = 6 ≤ 9)하면 최대 3개 부서를 지원할 수 있습니다.',
     starterCode: {
-      python: `def solution(d, budget):\n    # TODO: 지원할 수 있는 최대 부서 수를 반환하세요.\n    return 0\n\nprint(solution([1, 3, 2, 5, 4], 9))  # 기대값: 3\nprint(solution([2, 2, 3, 3], 10))    # 기대값: 4\n`,
+      python: `def solution(d, budget):\n    # TODO: 지원할 수 있는 최대 부서 수를 반환하세요.\n    return 0\n\nprint(solution([1, 3, 2, 5, 4], 9))\nprint(solution([2, 2, 3, 3], 10))\n`,
       java: `import java.util.*;\n\npublic class Main {\n    public static int solution(int[] d, int budget) {\n        // TODO: 오름차순 정렬 후 그리디로 최대 부서 수를 구하세요.\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution(new int[]{1, 3, 2, 5, 4}, 9));\n        System.out.println(solution(new int[]{2, 2, 3, 3}, 10));\n    }\n}\n`,
       cpp: `#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint solution(vector<int> d, int budget) {\n    // TODO: 최대 지원 가능한 부서 수를 반환하세요.\n    return 0;\n}\n\nint main() {\n    cout << solution({1, 3, 2, 5, 4}, 9) << endl;\n    cout << solution({2, 2, 3, 3}, 10) << endl;\n    return 0;\n}\n`,
       kotlin: `fun solution(d: IntArray, budget: Int): Int {\n    // TODO: 최대 지원 가능한 부서 수를 반환하세요.\n    return 0\n}\n\nfun main() {\n    println(solution(intArrayOf(1, 3, 2, 5, 4), 9))\n    println(solution(intArrayOf(2, 2, 3, 3), 10))\n}\n`,
@@ -177,10 +184,11 @@ export const SAMPLE_PROBLEMS = [
       { input: 'n = 10', output: '4' },
       { input: 'n = 5', output: '3' },
     ],
+    expectedOutputs: ['4', '3'],
     exampleNote:
       '입출력 예 #1: 1부터 10 사이의 소수는 [2, 3, 5, 7]로 총 4개입니다.',
     starterCode: {
-      python: `def solution(n):\n    # TODO: 에라토스테네스의 체를 사용해 1~n 사이 소수 개수를 반환하세요.\n    return 0\n\nprint(solution(10))  # 기대값: 4\nprint(solution(5))   # 기대값: 3\n`,
+      python: `def solution(n):\n    # TODO: 에라토스테네스의 체를 사용해 1~n 사이 소수 개수를 반환하세요.\n    return 0\n\nprint(solution(10))\nprint(solution(5))\n`,
       java: `public class Main {\n    public static int solution(int n) {\n        // TODO: 1부터 n 사이의 소수 개수를 반환하세요.\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution(10));\n        System.out.println(solution(5));\n    }\n}\n`,
       cpp: `#include <iostream>\n#include <vector>\nusing namespace std;\n\nint solution(int n) {\n    // TODO: 1부터 n 사이의 소수 개수를 반환하세요.\n    return 0;\n}\n\nint main() {\n    cout << solution(10) << endl;\n    cout << solution(5) << endl;\n    return 0;\n}\n`,
       kotlin: `fun solution(n: Int): Int {\n    // TODO: 1부터 n 사이의 소수 개수를 반환하세요.\n    return 0\n}\n\nfun main() {\n    println(solution(10))\n    println(solution(5))\n}\n`,
@@ -202,15 +210,16 @@ export const SAMPLE_PROBLEMS = [
     examples: [
       {
         input: 'players = ["mumu", "soe", "poe", "kai", "mine"], callings = ["kai", "kai", "mine", "mine"]',
-        output: '["mumu", "kai", "mine", "soe", "poe"]',
+        output: '[mumu, kai, mine, soe, poe]',
       },
     ],
+    expectedOutputs: ['[mumu, kai, mine, soe, poe]'],
     exampleNote:
       '매 호명마다 선수의 현재 인덱스를 O(1)로 조회할 수 있도록 이름→등수 해시 맵을 함께 유지해야 시간 초과를 피할 수 있습니다.',
     starterCode: {
       python: `def solution(players, callings):\n    # TODO: 해시 맵으로 현재 순위를 관리하며 추월을 반영하세요.\n    return players\n\nprint(solution(["mumu", "soe", "poe", "kai", "mine"], ["kai", "kai", "mine", "mine"]))\n`,
       java: `import java.util.*;\n\npublic class Main {\n    public static String[] solution(String[] players, String[] callings) {\n        // TODO: 최종 순위 배열을 반환하세요.\n        return players;\n    }\n\n    public static void main(String[] args) {\n        String[] p = {"mumu", "soe", "poe", "kai", "mine"};\n        String[] c = {"kai", "kai", "mine", "mine"};\n        System.out.println(Arrays.toString(solution(p, c)));\n    }\n}\n`,
-      cpp: `#include <iostream>\n#include <vector>\n#include <string>\n#include <unordered_map>\nusing namespace std;\n\nvector<string> solution(vector<string> players, vector<string> callings) {\n    // TODO: 최종 순위 배열을 반환하세요.\n    return players;\n}\n\nint main() {\n    auto res = solution({"mumu", "soe", "poe", "kai", "mine"}, {"kai", "kai", "mine", "mine"});\n    for (const auto& s : res) cout << s << " ";\n    cout << endl;\n    return 0;\n}\n`,
+      cpp: `#include <iostream>\n#include <vector>\n#include <string>\n#include <unordered_map>\nusing namespace std;\n\nvector<string> solution(vector<string> players, vector<string> callings) {\n    // TODO: 최종 순위 배열을 반환하세요.\n    return players;\n}\n\nint main() {\n    auto res = solution({"mumu", "soe", "poe", "kai", "mine"}, {"kai", "kai", "mine", "mine"});\n    cout << "[";\n    for (size_t i = 0; i < res.size(); i++) cout << res[i] << (i + 1 < res.size() ? ", " : "");\n    cout << "]" << endl;\n    return 0;\n}\n`,
       kotlin: `fun solution(players: Array<String>, callings: Array<String>): List<String> {\n    // TODO: 최종 순위 리스트를 반환하세요.\n    return players.toList()\n}\n\nfun main() {\n    val p = arrayOf("mumu", "soe", "poe", "kai", "mine")\n    val c = arrayOf("kai", "kai", "mine", "mine")\n    println(solution(p, c))\n}\n`,
     },
   },
@@ -239,13 +248,14 @@ export const SAMPLE_PROBLEMS = [
         output: '-1',
       },
     ],
+    expectedOutputs: ['11', '-1'],
     exampleNote:
       '입출력 예 #1: 출발지와 도착지를 포함하여 총 11칸을 거쳐 목표 지점에 도달할 수 있습니다.\n입출력 예 #2: 도착지 주변이 벽으로 막혀 있으므로 -1을 반환합니다.',
     starterCode: {
-      python: `from collections import deque\n\ndef solution(maps):\n    # TODO: BFS(너비 우선 탐색)로 최단 거리를 구하세요.\n    return -1\n\ngrid = [\n    [1,0,1,1,1],\n    [1,0,1,0,1],\n    [1,0,1,1,1],\n    [1,1,1,0,1],\n    [0,0,0,0,1]\n]\nprint("최단 거리:", solution(grid))  # 기대값: 11\n`,
-      java: `import java.util.*;\n\npublic class Main {\n    public static int solution(int[][] maps) {\n        // TODO: BFS를 이용해 최단 거리를 구하세요.\n        return -1;\n    }\n\n    public static void main(String[] args) {\n        int[][] grid = {\n            {1,0,1,1,1},{1,0,1,0,1},{1,0,1,1,1},{1,1,1,0,1},{0,0,0,0,1}\n        };\n        System.out.println("최단 거리: " + solution(grid));\n    }\n}\n`,
-      cpp: `#include <iostream>\n#include <vector>\n#include <queue>\nusing namespace std;\n\nint solution(const vector<vector<int>>& maps) {\n    // TODO: BFS를 이용해 최단 거리를 구하세요.\n    return -1;\n}\n\nint main() {\n    vector<vector<int>> grid = {\n        {1,0,1,1,1},{1,0,1,0,1},{1,0,1,1,1},{1,1,1,0,1},{0,0,0,0,1}\n    };\n    cout << "최단 거리: " << solution(grid) << endl;\n    return 0;\n}\n`,
-      kotlin: `import java.util.ArrayDeque\n\nfun solution(maps: Array<IntArray>): Int {\n    // TODO: BFS를 이용해 최단 거리를 구하세요.\n    return -1\n}\n\nfun main() {\n    val grid = arrayOf(\n        intArrayOf(1,0,1,1,1),\n        intArrayOf(1,0,1,0,1),\n        intArrayOf(1,0,1,1,1),\n        intArrayOf(1,1,1,0,1),\n        intArrayOf(0,0,0,0,1)\n    )\n    println("최단 거리: \${solution(grid)}")\n}\n`,
+      python: `from collections import deque\n\ndef solution(maps):\n    # TODO: BFS(너비 우선 탐색)로 최단 거리를 구하세요.\n    return -1\n\ngrid1 = [[1,0,1,1,1],[1,0,1,0,1],[1,0,1,1,1],[1,1,1,0,1],[0,0,0,0,1]]\ngrid2 = [[1,0,1,1,1],[1,0,1,0,1],[1,0,1,1,1],[1,1,1,0,0],[0,0,0,0,1]]\nprint(solution(grid1))\nprint(solution(grid2))\n`,
+      java: `import java.util.*;\n\npublic class Main {\n    public static int solution(int[][] maps) {\n        // TODO: BFS를 이용해 최단 거리를 구하세요.\n        return -1;\n    }\n\n    public static void main(String[] args) {\n        int[][] g1 = {{1,0,1,1,1},{1,0,1,0,1},{1,0,1,1,1},{1,1,1,0,1},{0,0,0,0,1}};\n        int[][] g2 = {{1,0,1,1,1},{1,0,1,0,1},{1,0,1,1,1},{1,1,1,0,0},{0,0,0,0,1}};\n        System.out.println(solution(g1));\n        System.out.println(solution(g2));\n    }\n}\n`,
+      cpp: `#include <iostream>\n#include <vector>\n#include <queue>\nusing namespace std;\n\nint solution(const vector<vector<int>>& maps) {\n    // TODO: BFS를 이용해 최단 거리를 구하세요.\n    return -1;\n}\n\nint main() {\n    vector<vector<int>> g1 = {{1,0,1,1,1},{1,0,1,0,1},{1,0,1,1,1},{1,1,1,0,1},{0,0,0,0,1}};\n    vector<vector<int>> g2 = {{1,0,1,1,1},{1,0,1,0,1},{1,0,1,1,1},{1,1,1,0,0},{0,0,0,0,1}};\n    cout << solution(g1) << endl;\n    cout << solution(g2) << endl;\n    return 0;\n}\n`,
+      kotlin: `import java.util.ArrayDeque\n\nfun solution(maps: Array<IntArray>): Int {\n    // TODO: BFS를 이용해 최단 거리를 구하세요.\n    return -1\n}\n\nfun main() {\n    val g1 = arrayOf(intArrayOf(1,0,1,1,1),intArrayOf(1,0,1,0,1),intArrayOf(1,0,1,1,1),intArrayOf(1,1,1,0,1),intArrayOf(0,0,0,0,1))\n    val g2 = arrayOf(intArrayOf(1,0,1,1,1),intArrayOf(1,0,1,0,1),intArrayOf(1,0,1,1,1),intArrayOf(1,1,1,0,0),intArrayOf(0,0,0,0,1))\n    println(solution(g1))\n    println(solution(g2))\n}\n`,
     },
   },
   {
@@ -255,7 +265,7 @@ export const SAMPLE_PROBLEMS = [
     title: '기능 개발 배포 수',
     fileName: 'feature_release',
     description:
-      '프로그래머스 팀에서는 기능 개선 작업을 수행 중입니다. 각 기능은 진도가 100%일 때 서비스에 반영할 수 있습니다.\n뒤에 있는 기능이 앞에 있는 기능보다 먼저 개발될 수 있지만, 뒤에 있는 기능은 앞에 있는 기능이 배포될 때 함께 배포됩니다.\n\n먼저 배포되어야 하는 순서대로 작업의 진도가 적힌 배열 progresses와 각 작업의 개발 속도가 적힌 배열 speeds가 주어질 때, 각 배포마다 몇 개의 기능이 배포되는지 반환하세요.',
+      '팀에서는 기능 개선 작업을 수행 중입니다. 각 기능은 진도가 100%일 때 서비스에 반영할 수 있습니다.\n뒤에 있는 기능이 앞에 있는 기능보다 먼저 개발될 수 있지만, 뒤에 있는 기능은 앞에 있는 기능이 배포될 때 함께 배포됩니다.\n\n먼저 배포되어야 하는 순서대로 작업의 진도가 적힌 배열 progresses와 각 작업의 개발 속도가 적힌 배열 speeds가 주어질 때, 각 배포마다 몇 개의 기능이 배포되는지 반환하세요.',
     constraints: [
       '작업의 개수(progresses, speeds의 길이)는 100개 이하입니다.',
       '작업 진도는 100 미만의 자연수입니다.',
@@ -265,13 +275,14 @@ export const SAMPLE_PROBLEMS = [
       { input: 'progresses = [93, 30, 55], speeds = [1, 30, 5]', output: '[2, 1]' },
       { input: 'progresses = [95, 90, 99, 99, 80, 99], speeds = [1, 1, 1, 1, 1, 1]', output: '[1, 3, 2]' },
     ],
+    expectedOutputs: ['[2, 1]', '[1, 3, 2]'],
     exampleNote:
       '입출력 예 #1: 첫 기능은 7일 뒤, 둘째 기능은 3일 뒤 완성되므로 7일째에 2개 기능이 함께 배포되고, 셋째 기능은 9일째에 1개 배포됩니다.',
     starterCode: {
-      python: `import math\n\ndef solution(progresses, speeds):\n    # TODO: 각 배포마다 배포되는 기능 개수를 리스트로 반환하세요.\n    return []\n\nprint(solution([93, 30, 55], [1, 30, 5]))  # 기대값: [2, 1]\nprint(solution([95, 90, 99, 99, 80, 99], [1, 1, 1, 1, 1, 1]))  # 기대값: [1, 3, 2]\n`,
-      java: `import java.util.*;\n\npublic class Main {\n    public static int[] solution(int[] progresses, int[] speeds) {\n        // TODO: 각 배포마다 배포되는 기능의 개수를 반환하세요.\n        return new int[]{};\n    }\n\n    public static void main(String[] args) {\n        System.out.println(Arrays.toString(solution(new int[]{93, 30, 55}, new int[]{1, 30, 5})));\n    }\n}\n`,
-      cpp: `#include <iostream>\n#include <vector>\nusing namespace std;\n\nvector<int> solution(vector<int> progresses, vector<int> speeds) {\n    // TODO: 각 배포별 기능 개수를 반환하세요.\n    return {};\n}\n\nint main() {\n    auto res = solution({93, 30, 55}, {1, 30, 5});\n    for (int x : res) cout << x << " ";\n    cout << endl;\n    return 0;\n}\n`,
-      kotlin: `fun solution(progresses: IntArray, speeds: IntArray): List<Int> {\n    // TODO: 각 배포별 기능 개수를 반환하세요.\n    return emptyList()\n}\n\nfun main() {\n    println(solution(intArrayOf(93, 30, 55), intArrayOf(1, 30, 5)))\n}\n`,
+      python: `import math\n\ndef solution(progresses, speeds):\n    # TODO: 각 배포마다 배포되는 기능 개수를 리스트로 반환하세요.\n    return []\n\nprint(solution([93, 30, 55], [1, 30, 5]))\nprint(solution([95, 90, 99, 99, 80, 99], [1, 1, 1, 1, 1, 1]))\n`,
+      java: `import java.util.*;\n\npublic class Main {\n    public static int[] solution(int[] progresses, int[] speeds) {\n        // TODO: 각 배포마다 배포되는 기능의 개수를 반환하세요.\n        return new int[]{};\n    }\n\n    public static void main(String[] args) {\n        System.out.println(Arrays.toString(solution(new int[]{93, 30, 55}, new int[]{1, 30, 5})));\n        System.out.println(Arrays.toString(solution(new int[]{95, 90, 99, 99, 80, 99}, new int[]{1, 1, 1, 1, 1, 1})));\n    }\n}\n`,
+      cpp: `#include <iostream>\n#include <vector>\nusing namespace std;\n\nvector<int> solution(vector<int> progresses, vector<int> speeds) {\n    // TODO: 각 배포별 기능 개수를 반환하세요.\n    return {};\n}\n\nvoid printVec(const vector<int>& v) {\n    cout << "[";\n    for (size_t i = 0; i < v.size(); i++) cout << v[i] << (i + 1 < v.size() ? ", " : "");\n    cout << "]" << endl;\n}\n\nint main() {\n    printVec(solution({93, 30, 55}, {1, 30, 5}));\n    printVec(solution({95, 90, 99, 99, 80, 99}, {1, 1, 1, 1, 1, 1}));\n    return 0;\n}\n`,
+      kotlin: `fun solution(progresses: IntArray, speeds: IntArray): List<Int> {\n    // TODO: 각 배포별 기능 개수를 반환하세요.\n    return emptyList()\n}\n\nfun main() {\n    println(solution(intArrayOf(93, 30, 55), intArrayOf(1, 30, 5)))\n    println(solution(intArrayOf(95, 90, 99, 99, 80, 99), intArrayOf(1, 1, 1, 1, 1, 1)))\n}\n`,
     },
   },
   {
@@ -288,13 +299,14 @@ export const SAMPLE_PROBLEMS = [
       '정답이 매우 클 수 있으므로 문자열로 반환하며, 모든 원소가 0인 경우 "0"을 반환해야 합니다.',
     ],
     examples: [
-      { input: '[6, 10, 2]', output: '"6210"' },
-      { input: '[3, 30, 34, 5, 9]', output: '"9534330"' },
+      { input: '[6, 10, 2]', output: '6210' },
+      { input: '[3, 30, 34, 5, 9]', output: '9534330' },
     ],
+    expectedOutputs: ['6210', '9534330'],
     exampleNote:
       '두 문자열 a, b를 이어붙였을 때 (a + b)와 (b + a)의 사전순 크기를 비교하는 커스텀 정렬 기준을 사용해 보세요.',
     starterCode: {
-      python: `from functools import cmp_to_key\n\ndef solution(numbers):\n    # TODO: 커스텀 정렬을 사용해 가장 큰 수 문자열을 반환하세요.\n    return ""\n\nprint(solution([6, 10, 2]))          # 기대값: 6210\nprint(solution([3, 30, 34, 5, 9]))   # 기대값: 9534330\n`,
+      python: `from functools import cmp_to_key\n\ndef solution(numbers):\n    # TODO: 커스텀 정렬을 사용해 가장 큰 수 문자열을 반환하세요.\n    return ""\n\nprint(solution([6, 10, 2]))\nprint(solution([3, 30, 34, 5, 9]))\n`,
       java: `import java.util.*;\n\npublic class Main {\n    public static String solution(int[] numbers) {\n        // TODO: 커스텀 비교자로 정렬해 가장 큰 수를 문자열로 반환하세요.\n        return "";\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution(new int[]{6, 10, 2}));\n        System.out.println(solution(new int[]{3, 30, 34, 5, 9}));\n    }\n}\n`,
       cpp: `#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\nusing namespace std;\n\nstring solution(vector<int> numbers) {\n    // TODO: 가장 큰 수를 문자열로 반환하세요.\n    return "";\n}\n\nint main() {\n    cout << solution({6, 10, 2}) << endl;\n    cout << solution({3, 30, 34, 5, 9}) << endl;\n    return 0;\n}\n`,
       kotlin: `fun solution(numbers: IntArray): String {\n    // TODO: 가장 큰 수를 문자열로 반환하세요.\n    return ""\n}\n\nfun main() {\n    println(solution(intArrayOf(6, 10, 2)))\n    println(solution(intArrayOf(3, 30, 34, 5, 9)))\n}\n`,
@@ -317,10 +329,11 @@ export const SAMPLE_PROBLEMS = [
       { input: 'numbers = [1, 1, 1, 1, 1], target = 3', output: '5' },
       { input: 'numbers = [4, 1, 2, 1], target = 4', output: '2' },
     ],
+    expectedOutputs: ['5', '2'],
     exampleNote:
       '입출력 예 #2: +4+1-2+1 = 4, +4-1+2-1 = 4 로 총 2가지 방법이 존재합니다.',
     starterCode: {
-      python: `def solution(numbers, target):\n    # TODO: DFS 재귀 탐색으로 타겟 넘버를 만드는 경우의 수를 구하세요.\n    return 0\n\nprint(solution([1, 1, 1, 1, 1], 3))  # 기대값: 5\nprint(solution([4, 1, 2, 1], 4))     # 기대값: 2\n`,
+      python: `def solution(numbers, target):\n    # TODO: DFS 재귀 탐색으로 타겟 넘버를 만드는 경우의 수를 구하세요.\n    return 0\n\nprint(solution([1, 1, 1, 1, 1], 3))\nprint(solution([4, 1, 2, 1], 4))\n`,
       java: `public class Main {\n    public static int solution(int[] numbers, int target) {\n        // TODO: DFS로 경우의 수를 계산하세요.\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution(new int[]{1, 1, 1, 1, 1}, 3));\n        System.out.println(solution(new int[]{4, 1, 2, 1}, 4));\n    }\n}\n`,
       cpp: `#include <iostream>\n#include <vector>\nusing namespace std;\n\nint solution(const vector<int>& numbers, int target) {\n    // TODO: DFS로 경우의 수를 계산하세요.\n    return 0;\n}\n\nint main() {\n    cout << solution({1, 1, 1, 1, 1}, 3) << endl;\n    cout << solution({4, 1, 2, 1}, 4) << endl;\n    return 0;\n}\n`,
       kotlin: `fun solution(numbers: IntArray, target: Int): Int {\n    // TODO: DFS로 경우의 수를 계산하세요.\n    return 0\n}\n\nfun main() {\n    println(solution(intArrayOf(1, 1, 1, 1, 1), 3))\n    println(solution(intArrayOf(4, 1, 2, 1), 4))\n}\n`,
@@ -344,13 +357,14 @@ export const SAMPLE_PROBLEMS = [
       { input: 'sequence = [1, 1, 1, 2, 3, 4, 5], k = 5', output: '[6, 6]' },
       { input: 'sequence = [2, 2, 2, 2, 2], k = 6', output: '[0, 2]' },
     ],
+    expectedOutputs: ['[2, 3]', '[6, 6]', '[0, 2]'],
     exampleNote:
       '입출력 예 #2: 합이 5가 되는 구간은 [0, 3], [3, 4], [6, 6]이 있으며 가장 짧은 구간은 [6, 6]입니다.',
     starterCode: {
-      python: `def solution(sequence, k):\n    # TODO: 투 포인터를 이용해 O(N)으로 최적 구간 [left, right]를 반환하세요.\n    return []\n\nprint(solution([1, 2, 3, 4, 5], 7))          # 기대값: [2, 3]\nprint(solution([1, 1, 1, 2, 3, 4, 5], 5))    # 기대값: [6, 6]\n`,
-      java: `import java.util.*;\n\npublic class Main {\n    public static int[] solution(int[] sequence, int k) {\n        // TODO: 투 포인터로 최적 구간을 반환하세요.\n        return new int[]{};\n    }\n\n    public static void main(String[] args) {\n        System.out.println(Arrays.toString(solution(new int[]{1, 2, 3, 4, 5}, 7)));\n        System.out.println(Arrays.toString(solution(new int[]{1, 1, 1, 2, 3, 4, 5}, 5)));\n    }\n}\n`,
-      cpp: `#include <iostream>\n#include <vector>\nusing namespace std;\n\nvector<int> solution(const vector<int>& sequence, int k) {\n    // TODO: 투 포인터로 최적 구간을 반환하세요.\n    return {};\n}\n\nint main() {\n    auto res = solution({1, 2, 3, 4, 5}, 7);\n    if (res.size() == 2) cout << "[" << res[0] << ", " << res[1] << "]" << endl;\n    return 0;\n}\n`,
-      kotlin: `fun solution(sequence: IntArray, k: Int): List<Int> {\n    // TODO: 투 포인터로 최적 구간을 반환하세요.\n    return emptyList()\n}\n\nfun main() {\n    println(solution(intArrayOf(1, 2, 3, 4, 5), 7))\n    println(solution(intArrayOf(1, 1, 1, 2, 3, 4, 5), 5))\n}\n`,
+      python: `def solution(sequence, k):\n    # TODO: 투 포인터를 이용해 O(N)으로 최적 구간 [left, right]를 반환하세요.\n    return []\n\nprint(solution([1, 2, 3, 4, 5], 7))\nprint(solution([1, 1, 1, 2, 3, 4, 5], 5))\nprint(solution([2, 2, 2, 2, 2], 6))\n`,
+      java: `import java.util.*;\n\npublic class Main {\n    public static int[] solution(int[] sequence, int k) {\n        // TODO: 투 포인터로 최적 구간을 반환하세요.\n        return new int[]{};\n    }\n\n    public static void main(String[] args) {\n        System.out.println(Arrays.toString(solution(new int[]{1, 2, 3, 4, 5}, 7)));\n        System.out.println(Arrays.toString(solution(new int[]{1, 1, 1, 2, 3, 4, 5}, 5)));\n        System.out.println(Arrays.toString(solution(new int[]{2, 2, 2, 2, 2}, 6)));\n    }\n}\n`,
+      cpp: `#include <iostream>\n#include <vector>\nusing namespace std;\n\nvector<int> solution(const vector<int>& sequence, int k) {\n    // TODO: 투 포인터로 최적 구간을 반환하세요.\n    return {};\n}\n\nvoid printVec(const vector<int>& v) {\n    cout << "[";\n    for (size_t i = 0; i < v.size(); i++) cout << v[i] << (i + 1 < v.size() ? ", " : "");\n    cout << "]" << endl;\n}\n\nint main() {\n    printVec(solution({1, 2, 3, 4, 5}, 7));\n    printVec(solution({1, 1, 1, 2, 3, 4, 5}, 5));\n    printVec(solution({2, 2, 2, 2, 2}, 6));\n    return 0;\n}\n`,
+      kotlin: `fun solution(sequence: IntArray, k: Int): List<Int> {\n    // TODO: 투 포인터로 최적 구간을 반환하세요.\n    return emptyList()\n}\n\nfun main() {\n    println(solution(intArrayOf(1, 2, 3, 4, 5), 7))\n    println(solution(intArrayOf(1, 1, 1, 2, 3, 4, 5), 5))\n    println(solution(intArrayOf(2, 2, 2, 2, 2), 6))\n}\n`,
     },
   },
   {
@@ -369,10 +383,11 @@ export const SAMPLE_PROBLEMS = [
     examples: [
       { input: 'scoville = [1, 2, 3, 9, 10, 12], K = 7', output: '2' },
     ],
+    expectedOutputs: ['2'],
     exampleNote:
       '1회: (1 + 2×2) = 5 → [3, 5, 9, 10, 12]\n2회: (3 + 5×2) = 13 → [9, 10, 12, 13] (모두 7 이상, 총 2회)',
     starterCode: {
-      python: `import heapq\n\ndef solution(scoville, K):\n    # TODO: 최소 힙(heapq)을 사용해 최소 섞기 횟수를 반환하세요.\n    return -1\n\nprint(solution([1, 2, 3, 9, 10, 12], 7))  # 기대값: 2\n`,
+      python: `import heapq\n\ndef solution(scoville, K):\n    # TODO: 최소 힙(heapq)을 사용해 최소 섞기 횟수를 반환하세요.\n    return -1\n\nprint(solution([1, 2, 3, 9, 10, 12], 7))\n`,
       java: `import java.util.*;\n\npublic class Main {\n    public static int solution(int[] scoville, int K) {\n        // TODO: PriorityQueue(최소 힙)를 사용해 최소 횟수를 반환하세요.\n        return -1;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution(new int[]{1, 2, 3, 9, 10, 12}, 7));\n    }\n}\n`,
       cpp: `#include <iostream>\n#include <vector>\n#include <queue>\nusing namespace std;\n\nint solution(vector<int> scoville, int K) {\n    // TODO: priority_queue(최소 힙)를 사용해 최소 횟수를 반환하세요.\n    return -1;\n}\n\nint main() {\n    cout << solution({1, 2, 3, 9, 10, 12}, 7) << endl;\n    return 0;\n}\n`,
       kotlin: `import java.util.PriorityQueue\n\nfun solution(scoville: IntArray, K: Int): Int {\n    // TODO: PriorityQueue를 사용해 최소 횟수를 반환하세요.\n    return -1\n}\n\nfun main() {\n    println(solution(intArrayOf(1, 2, 3, 9, 10, 12), 7))\n}\n`,
@@ -394,10 +409,11 @@ export const SAMPLE_PROBLEMS = [
     examples: [
       { input: '[[1, 4], [3, 5], [0, 6], [5, 7], [3, 8], [5, 9], [6, 10], [8, 11], [8, 12], [2, 13], [12, 14]]', output: '4' },
     ],
+    expectedOutputs: ['4'],
     exampleNote:
       '(1, 4), (5, 7), (8, 11), (12, 14) 회의를 선택하면 최대 4개의 회의를 배정할 수 있습니다.',
     starterCode: {
-      python: `def solution(meetings):\n    # TODO: 종료 시간 기준 정렬 후 그리디로 최대 회의 개수를 반환하세요.\n    return 0\n\ndata = [[1,4],[3,5],[0,6],[5,7],[3,8],[5,9],[6,10],[8,11],[8,12],[2,13],[12,14]]\nprint(solution(data))  # 기대값: 4\n`,
+      python: `def solution(meetings):\n    # TODO: 종료 시간 기준 정렬 후 그리디로 최대 회의 개수를 반환하세요.\n    return 0\n\ndata = [[1,4],[3,5],[0,6],[5,7],[3,8],[5,9],[6,10],[8,11],[8,12],[2,13],[12,14]]\nprint(solution(data))\n`,
       java: `import java.util.*;\n\npublic class Main {\n    public static int solution(int[][] meetings) {\n        // TODO: 종료 시간, 시작 시간 순으로 정렬해 최대 회의 수를 구하세요.\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        int[][] data = {{1,4},{3,5},{0,6},{5,7},{3,8},{5,9},{6,10},{8,11},{8,12},{2,13},{12,14}};\n        System.out.println(solution(data));\n    }\n}\n`,
       cpp: `#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint solution(vector<pair<int,int>> meetings) {\n    // TODO: 최대 배정 가능한 회의 수를 반환하세요.\n    return 0;\n}\n\nint main() {\n    cout << solution({{1,4},{3,5},{0,6},{5,7},{3,8},{5,9},{6,10},{8,11},{8,12},{2,13},{12,14}}) << endl;\n    return 0;\n}\n`,
       kotlin: `fun solution(meetings: Array<IntArray>): Int {\n    // TODO: 최대 배정 가능한 회의 수를 반환하세요.\n    return 0\n}\n\nfun main() {\n    val data = arrayOf(\n        intArrayOf(1,4), intArrayOf(3,5), intArrayOf(0,6), intArrayOf(5,7),\n        intArrayOf(3,8), intArrayOf(5,9), intArrayOf(6,10), intArrayOf(8,11),\n        intArrayOf(8,12), intArrayOf(2,13), intArrayOf(12,14)\n    )\n    println(solution(data))\n}\n`,
@@ -420,12 +436,13 @@ export const SAMPLE_PROBLEMS = [
     examples: [
       { input: '[[7], [3, 8], [8, 1, 0], [2, 7, 4, 4], [4, 5, 2, 6, 5]]', output: '30' },
     ],
+    expectedOutputs: ['30'],
     exampleNote: '경로 7 → 3 → 8 → 7 → 5 를 선택하면 합이 30으로 최댓값이 됩니다.',
     starterCode: {
-      python: `def solution(triangle):\n    # TODO: Bottom-Up 또는 Top-Down DP로 최대 경로 합을 구하세요.\n    return 0\n\ntri = [[7], [3, 8], [8, 1, 0], [2, 7, 4, 4], [4, 5, 2, 6, 5]]\nprint("최대 경로 합:", solution(tri))  # 기대값: 30\n`,
-      java: `public class Main {\n    public static int solution(int[][] triangle) {\n        // TODO: DP를 이용해 최대 경로 합을 구하세요.\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        int[][] tri = {{7}, {3, 8}, {8, 1, 0}, {2, 7, 4, 4}, {4, 5, 2, 6, 5}};\n        System.out.println("최대 경로 합: " + solution(tri));\n    }\n}\n`,
-      cpp: `#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint solution(vector<vector<int>> tri) {\n    // TODO: DP를 이용해 최대 경로 합을 구하세요.\n    return 0;\n}\n\nint main() {\n    vector<vector<int>> tri = {{7}, {3, 8}, {8, 1, 0}, {2, 7, 4, 4}, {4, 5, 2, 6, 5}};\n    cout << "최대 경로 합: " << solution(tri) << endl;\n    return 0;\n}\n`,
-      kotlin: `fun solution(triangle: Array<IntArray>): Int {\n    // TODO: DP를 이용해 최대 경로 합을 구하세요.\n    return 0\n}\n\nfun main() {\n    val tri = arrayOf(\n        intArrayOf(7),\n        intArrayOf(3, 8),\n        intArrayOf(8, 1, 0),\n        intArrayOf(2, 7, 4, 4),\n        intArrayOf(4, 5, 2, 6, 5)\n    )\n    println("최대 경로 합: \${solution(tri)}")\n}\n`,
+      python: `def solution(triangle):\n    # TODO: Bottom-Up 또는 Top-Down DP로 최대 경로 합을 구하세요.\n    return 0\n\ntri = [[7], [3, 8], [8, 1, 0], [2, 7, 4, 4], [4, 5, 2, 6, 5]]\nprint(solution(tri))\n`,
+      java: `public class Main {\n    public static int solution(int[][] triangle) {\n        // TODO: DP를 이용해 최대 경로 합을 구하세요.\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        int[][] tri = {{7}, {3, 8}, {8, 1, 0}, {2, 7, 4, 4}, {4, 5, 2, 6, 5}};\n        System.out.println(solution(tri));\n    }\n}\n`,
+      cpp: `#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint solution(vector<vector<int>> tri) {\n    // TODO: DP를 이용해 최대 경로 합을 구하세요.\n    return 0;\n}\n\nint main() {\n    vector<vector<int>> tri = {{7}, {3, 8}, {8, 1, 0}, {2, 7, 4, 4}, {4, 5, 2, 6, 5}};\n    cout << solution(tri) << endl;\n    return 0;\n}\n`,
+      kotlin: `fun solution(triangle: Array<IntArray>): Int {\n    // TODO: DP를 이용해 최대 경로 합을 구하세요.\n    return 0\n}\n\nfun main() {\n    val tri = arrayOf(\n        intArrayOf(7),\n        intArrayOf(3, 8),\n        intArrayOf(8, 1, 0),\n        intArrayOf(2, 7, 4, 4),\n        intArrayOf(4, 5, 2, 6, 5)\n    )\n    println(solution(tri))\n}\n`,
     },
   },
   {
@@ -445,10 +462,11 @@ export const SAMPLE_PROBLEMS = [
       { input: 'n = 3, computers = [[1, 1, 0], [1, 1, 0], [0, 0, 1]]', output: '2' },
       { input: 'n = 3, computers = [[1, 1, 0], [1, 1, 1], [0, 1, 1]]', output: '1' },
     ],
+    expectedOutputs: ['2', '1'],
     exampleNote:
       '입출력 예 #1: 0번과 1번 컴퓨터가 하나의 네트워크, 2번 컴퓨터가 별도의 네트워크로 총 2개입니다.',
     starterCode: {
-      python: `def solution(n, computers):\n    # TODO: DFS/BFS 또는 Union-Find로 연결 요소 개수를 구하세요.\n    return 0\n\nprint(solution(3, [[1, 1, 0], [1, 1, 0], [0, 0, 1]]))  # 기대값: 2\nprint(solution(3, [[1, 1, 0], [1, 1, 1], [0, 1, 1]]))  # 기대값: 1\n`,
+      python: `def solution(n, computers):\n    # TODO: DFS/BFS 또는 Union-Find로 연결 요소 개수를 구하세요.\n    return 0\n\nprint(solution(3, [[1, 1, 0], [1, 1, 0], [0, 0, 1]]))\nprint(solution(3, [[1, 1, 0], [1, 1, 1], [0, 1, 1]]))\n`,
       java: `public class Main {\n    public static int solution(int n, int[][] computers) {\n        // TODO: DFS/BFS로 네트워크 개수를 반환하세요.\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution(3, new int[][]{{1,1,0},{1,1,0},{0,0,1}}));\n        System.out.println(solution(3, new int[][]{{1,1,0},{1,1,1},{0,1,1}}));\n    }\n}\n`,
       cpp: `#include <iostream>\n#include <vector>\nusing namespace std;\n\nint solution(int n, const vector<vector<int>>& computers) {\n    // TODO: DFS/BFS로 네트워크 개수를 반환하세요.\n    return 0;\n}\n\nint main() {\n    cout << solution(3, {{1,1,0},{1,1,0},{0,0,1}}) << endl;\n    cout << solution(3, {{1,1,0},{1,1,1},{0,1,1}}) << endl;\n    return 0;\n}\n`,
       kotlin: `fun solution(n: Int, computers: Array<IntArray>): Int {\n    // TODO: DFS/BFS로 네트워크 개수를 반환하세요.\n    return 0\n}\n\nfun main() {\n    println(solution(3, arrayOf(intArrayOf(1,1,0), intArrayOf(1,1,0), intArrayOf(0,0,1))))\n    println(solution(3, arrayOf(intArrayOf(1,1,0), intArrayOf(1,1,1), intArrayOf(0,1,1))))\n}\n`,
@@ -470,10 +488,11 @@ export const SAMPLE_PROBLEMS = [
     examples: [
       { input: 'n = 6, times = [7, 10]', output: '28' },
     ],
+    expectedOutputs: ['28'],
     exampleNote:
       '시간 T가 주어졌을 때 각 심사관이 처리할 수 있는 사람 수의 합(∑ ⌊T / time⌋)이 n 이상인지 이분 탐색으로 결정합니다.',
     starterCode: {
-      python: `def solution(n, times):\n    # TODO: 파라메트릭 서치(이분 탐색)로 최소 시간을 구하세요.\n    return 0\n\nprint(solution(6, [7, 10]))  # 기대값: 28\n`,
+      python: `def solution(n, times):\n    # TODO: 파라메트릭 서치(이분 탐색)로 최소 시간을 구하세요.\n    return 0\n\nprint(solution(6, [7, 10]))\n`,
       java: `public class Main {\n    public static long solution(int n, int[] times) {\n        // TODO: 이분 탐색으로 모든 사람이 심사를 받는 최소 시간을 구하세요.\n        return 0L;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution(6, new int[]{7, 10}));\n    }\n}\n`,
       cpp: `#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nlong long solution(int n, vector<int> times) {\n    // TODO: 이분 탐색으로 최소 시간을 구하세요.\n    return 0;\n}\n\nint main() {\n    cout << solution(6, {7, 10}) << endl;\n    return 0;\n}\n`,
       kotlin: `fun solution(n: Int, times: IntArray): Long {\n    // TODO: 이분 탐색으로 최소 시간을 구하세요.\n    return 0L\n}\n\nfun main() {\n    println(solution(6, intArrayOf(7, 10)))\n}\n`,
@@ -497,13 +516,14 @@ export const SAMPLE_PROBLEMS = [
       { input: 'nums = [0, 1, 0, 3, 2, 3]', output: '4' },
       { input: 'nums = [7, 7, 7, 7]', output: '1' },
     ],
+    expectedOutputs: ['4', '4', '1'],
     exampleNote:
       '입출력 예 #1: 가장 긴 증가 부분 수열은 [2, 3, 7, 101] 또는 [2, 3, 7, 18]로 길이는 4입니다.',
     starterCode: {
-      python: `from bisect import bisect_left\n\ndef solution(nums):\n    # TODO: DP 또는 bisect_left를 이용해 LIS 길이를 반환하세요.\n    return 0\n\nprint(solution([10, 9, 2, 5, 3, 7, 101, 18]))  # 기대값: 4\nprint(solution([0, 1, 0, 3, 2, 3]))            # 기대값: 4\n`,
-      java: `import java.util.*;\n\npublic class Main {\n    public static int solution(int[] nums) {\n        // TODO: LIS 길이를 반환하세요.\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution(new int[]{10, 9, 2, 5, 3, 7, 101, 18}));\n        System.out.println(solution(new int[]{0, 1, 0, 3, 2, 3}));\n    }\n}\n`,
-      cpp: `#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint solution(const vector<int>& nums) {\n    // TODO: lower_bound를 활용해 O(N log N)으로 LIS 길이를 구하세요.\n    return 0;\n}\n\nint main() {\n    cout << solution({10, 9, 2, 5, 3, 7, 101, 18}) << endl;\n    cout << solution({0, 1, 0, 3, 2, 3}) << endl;\n    return 0;\n}\n`,
-      kotlin: `fun solution(nums: IntArray): Int {\n    // TODO: LIS 길이를 반환하세요.\n    return 0\n}\n\nfun main() {\n    println(solution(intArrayOf(10, 9, 2, 5, 3, 7, 101, 18)))\n    println(solution(intArrayOf(0, 1, 0, 3, 2, 3)))\n}\n`,
+      python: `from bisect import bisect_left\n\ndef solution(nums):\n    # TODO: DP 또는 bisect_left를 이용해 LIS 길이를 반환하세요.\n    return 0\n\nprint(solution([10, 9, 2, 5, 3, 7, 101, 18]))\nprint(solution([0, 1, 0, 3, 2, 3]))\nprint(solution([7, 7, 7, 7]))\n`,
+      java: `import java.util.*;\n\npublic class Main {\n    public static int solution(int[] nums) {\n        // TODO: LIS 길이를 반환하세요.\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        System.out.println(solution(new int[]{10, 9, 2, 5, 3, 7, 101, 18}));\n        System.out.println(solution(new int[]{0, 1, 0, 3, 2, 3}));\n        System.out.println(solution(new int[]{7, 7, 7, 7}));\n    }\n}\n`,
+      cpp: `#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint solution(const vector<int>& nums) {\n    // TODO: lower_bound를 활용해 O(N log N)으로 LIS 길이를 구하세요.\n    return 0;\n}\n\nint main() {\n    cout << solution({10, 9, 2, 5, 3, 7, 101, 18}) << endl;\n    cout << solution({0, 1, 0, 3, 2, 3}) << endl;\n    cout << solution({7, 7, 7, 7}) << endl;\n    return 0;\n}\n`,
+      kotlin: `fun solution(nums: IntArray): Int {\n    // TODO: LIS 길이를 반환하세요.\n    return 0\n}\n\nfun main() {\n    println(solution(intArrayOf(10, 9, 2, 5, 3, 7, 101, 18)))\n    println(solution(intArrayOf(0, 1, 0, 3, 2, 3)))\n    println(solution(intArrayOf(7, 7, 7, 7)))\n}\n`,
     },
   },
   {
@@ -525,10 +545,11 @@ export const SAMPLE_PROBLEMS = [
         output: '4',
       },
     ],
+    expectedOutputs: ['4'],
     exampleNote:
       '1번 마을에서 각 마을까지의 최단 거리는 [1번:0, 2번:1, 3번:4, 4번:2, 5번:3]이므로 3시간 이하로 도달 가능한 마을은 1, 2, 4, 5번 총 4개입니다.',
     starterCode: {
-      python: `import heapq\n\ndef solution(N, road, K):\n    # TODO: 다익스트라 최단 경로 알고리즘으로 K 이하 도달 마을 수를 구하세요.\n    return 0\n\nroads = [[1,2,1],[2,3,3],[5,2,2],[1,4,2],[5,3,1],[5,4,2]]\nprint(solution(5, roads, 3))  # 기대값: 4\n`,
+      python: `import heapq\n\ndef solution(N, road, K):\n    # TODO: 다익스트라 최단 경로 알고리즘으로 K 이하 도달 마을 수를 구하세요.\n    return 0\n\nroads = [[1,2,1],[2,3,3],[5,2,2],[1,4,2],[5,3,1],[5,4,2]]\nprint(solution(5, roads, 3))\n`,
       java: `import java.util.*;\n\npublic class Main {\n    public static int solution(int N, int[][] road, int K) {\n        // TODO: 다익스트라 알고리즘으로 K 이하 도달 가능한 마을 수를 반환하세요.\n        return 0;\n    }\n\n    public static void main(String[] args) {\n        int[][] roads = {{1,2,1},{2,3,3},{5,2,2},{1,4,2},{5,3,1},{5,4,2}};\n        System.out.println(solution(5, roads, 3));\n    }\n}\n`,
       cpp: `#include <iostream>\n#include <vector>\n#include <queue>\nusing namespace std;\n\nint solution(int N, const vector<vector<int>>& road, int K) {\n    // TODO: 다익스트라 알고리즘으로 K 이하 도달 가능한 마을 수를 반환하세요.\n    return 0;\n}\n\nint main() {\n    vector<vector<int>> roads = {{1,2,1},{2,3,3},{5,2,2},{1,4,2},{5,3,1},{5,4,2}};\n    cout << solution(5, roads, 3) << endl;\n    return 0;\n}\n`,
       kotlin: `import java.util.PriorityQueue\n\nfun solution(N: Int, road: Array<IntArray>, K: Int): Int {\n    // TODO: 다익스트라 알고리즘으로 K 이하 도달 가능한 마을 수를 반환하세요.\n    return 0\n}\n\nfun main() {\n    val roads = arrayOf(\n        intArrayOf(1,2,1), intArrayOf(2,3,3), intArrayOf(5,2,2),\n        intArrayOf(1,4,2), intArrayOf(5,3,1), intArrayOf(5,4,2)\n    )\n    println(solution(5, roads, 3))\n}\n`,

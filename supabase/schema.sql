@@ -280,3 +280,33 @@ CREATE POLICY "Users can delete own code contents"
             WHERE cf.id = code_contents.file_id AND cf.owner_id = auth.uid()
         )
     );
+
+
+-- ============================================================================
+-- 7. Phase 3 기초 채점 연동: 사용자별 문제 해결 완료(✅) 기록 테이블 및 RLS
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.solved_problems (
+    owner_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    problem_id INTEGER NOT NULL CHECK (problem_id > 0),
+    language_id TEXT NOT NULL REFERENCES public.languages(id) ON UPDATE CASCADE,
+    solved_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (owner_id, problem_id)
+);
+
+ALTER TABLE public.solved_problems ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can view own solved problems" ON public.solved_problems;
+CREATE POLICY "Users can view own solved problems"
+    ON public.solved_problems FOR SELECT
+    USING (auth.uid() = owner_id);
+
+DROP POLICY IF EXISTS "Users can insert own solved problems" ON public.solved_problems;
+CREATE POLICY "Users can insert own solved problems"
+    ON public.solved_problems FOR INSERT
+    WITH CHECK (auth.uid() = owner_id);
+
+DROP POLICY IF EXISTS "Users can update own solved problems" ON public.solved_problems;
+CREATE POLICY "Users can update own solved problems"
+    ON public.solved_problems FOR UPDATE
+    USING (auth.uid() = owner_id)
+    WITH CHECK (auth.uid() = owner_id);

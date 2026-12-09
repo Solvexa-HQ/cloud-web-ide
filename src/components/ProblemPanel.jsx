@@ -1,5 +1,16 @@
 import { useState, useMemo } from 'react';
-import { Search, BookOpen, ArrowLeft, X, Sparkles, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  Search,
+  BookOpen,
+  ArrowLeft,
+  X,
+  Sparkles,
+  Tag,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  Trophy,
+} from 'lucide-react';
 import { SAMPLE_PROBLEMS } from '../data/sampleProblems';
 
 // 난이도별 배지 스타일 매핑
@@ -16,6 +27,7 @@ const LEVEL_BADGE_STYLES = {
  */
 export default function ProblemPanel({
   selectedProblem,
+  solvedProblemIds = [],
   onSelectProblem,
   onApplyStarterCode,
   onClose,
@@ -24,6 +36,15 @@ export default function ProblemPanel({
   const [viewMode, setViewMode] = useState(selectedProblem ? 'detail' : 'search');
   const [searchQuery, setSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'UNSOLVED' | 'SOLVED'
+
+  const solvedSet = useMemo(() => new Set(solvedProblemIds), [solvedProblemIds]);
+  const totalCount = SAMPLE_PROBLEMS.length;
+  const solvedCount = useMemo(
+    () => SAMPLE_PROBLEMS.filter((p) => solvedSet.has(p.id)).length,
+    [solvedSet]
+  );
+  const solvedPct = totalCount > 0 ? Math.round((solvedCount / totalCount) * 100) : 0;
 
   // 난이도별 전체 문제 수 집계
   const levelCounts = useMemo(() => {
@@ -34,12 +55,15 @@ export default function ProblemPanel({
     return counts;
   }, []);
 
-  // 검색어 및 난이도 필터에 따른 문제 목록 필터링
+  // 검색어, 난이도, 풀이 상태 필터에 따른 문제 목록 필터링
   const filteredProblems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return SAMPLE_PROBLEMS.filter((problem) => {
       const matchLevel = levelFilter === 'ALL' || problem.level === Number(levelFilter);
       if (!matchLevel) return false;
+      const isSolved = solvedSet.has(problem.id);
+      if (statusFilter === 'SOLVED' && !isSolved) return false;
+      if (statusFilter === 'UNSOLVED' && isSolved) return false;
       if (!q) return true;
       return (
         String(problem.id).includes(q) ||
@@ -47,7 +71,7 @@ export default function ProblemPanel({
         problem.category.toLowerCase().includes(q)
       );
     });
-  }, [searchQuery, levelFilter]);
+  }, [searchQuery, levelFilter, statusFilter, solvedSet]);
 
   // 현재 열린 문제의 이전/다음 문제 계산
   const currentIdx = selectedProblem
@@ -87,7 +111,9 @@ export default function ProblemPanel({
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
             <BookOpen className="w-4 h-4 text-indigo-400 shrink-0" />
             <span>코딩 문제 검색</span>
-            <span className="text-[11px] font-normal text-slate-400">({filteredProblems.length}/{SAMPLE_PROBLEMS.length})</span>
+            <span className="text-[11px] font-normal text-slate-400">
+              ({filteredProblems.length}/{totalCount})
+            </span>
           </div>
         )}
 
@@ -113,8 +139,27 @@ export default function ProblemPanel({
       {/* 본문 영역: 문제 검색 목록 뷰 또는 문제 상세 설명 뷰 */}
       {viewMode === 'search' || !selectedProblem ? (
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          {/* 검색 입력창 및 난이도별 카운트 필터 */}
-          <div className="p-3 border-b border-slate-800 space-y-2.5 shrink-0 bg-slate-900/60">
+          {/* 풀이 진행률(해결률) 요약 바 */}
+          <div className="px-3.5 py-2.5 bg-slate-950/60 border-b border-slate-800 shrink-0 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="flex items-center gap-1.5 font-semibold text-emerald-300">
+                <Trophy className="w-3.5 h-3.5" />
+                <span>풀이 진행률</span>
+              </span>
+              <span className="font-mono text-slate-300">
+                <strong className="text-emerald-300">{solvedCount}</strong> / {totalCount} 해결 ({solvedPct}%)
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                style={{ width: `${solvedPct}%` }}
+                className="h-full bg-emerald-500 transition-all duration-300"
+              />
+            </div>
+          </div>
+
+          {/* 검색 입력창, 난이도 필터 및 해결 상태 필터 */}
+          <div className="p-3 border-b border-slate-800 space-y-2 shrink-0 bg-slate-900/60">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -153,6 +198,26 @@ export default function ProblemPanel({
                 </button>
               ))}
             </div>
+
+            <div className="flex items-center gap-1.5">
+              {[
+                { key: 'ALL', label: '전체 상태' },
+                { key: 'UNSOLVED', label: '미해결' },
+                { key: 'SOLVED', label: '✅ 해결됨' },
+              ].map((st) => (
+                <button
+                  key={st.key}
+                  onClick={() => setStatusFilter(st.key)}
+                  className={`px-2 py-0.5 rounded text-[11px] border transition cursor-pointer ${
+                    statusFilter === st.key
+                      ? 'bg-emerald-600/25 text-emerald-200 border-emerald-500/50'
+                      : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* 필터링된 문제 목록 */}
@@ -164,6 +229,7 @@ export default function ProblemPanel({
             ) : (
               filteredProblems.map((problem) => {
                 const isSelected = selectedProblem?.id === problem.id;
+                const isSolved = solvedSet.has(problem.id);
                 return (
                   <button
                     key={problem.id}
@@ -172,7 +238,9 @@ export default function ProblemPanel({
                     className={`w-full text-left p-3 rounded-lg border transition cursor-pointer ${
                       isSelected
                         ? 'bg-indigo-950/50 border-indigo-500/60'
-                        : 'bg-slate-800/50 hover:bg-slate-800 border-slate-700/60'
+                        : isSolved
+                          ? 'bg-emerald-950/20 hover:bg-emerald-950/35 border-emerald-500/30'
+                          : 'bg-slate-800/50 hover:bg-slate-800 border-slate-700/60'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -185,10 +253,16 @@ export default function ProblemPanel({
                           Lv.{problem.level}
                         </span>
                         <span className="text-[11px] font-mono text-slate-400">#{problem.id}</span>
+                        {isSolved && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>완료</span>
+                          </span>
+                        )}
                       </div>
-                      <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                        <Tag className="w-3 h-3" />
-                        {problem.category}
+                      <span className="text-[11px] text-slate-400 flex items-center gap-1 truncate">
+                        <Tag className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{problem.category}</span>
                       </span>
                     </div>
                     <div className="text-sm font-semibold text-slate-100">{problem.title}</div>
@@ -204,7 +278,7 @@ export default function ProblemPanel({
             {/* 문제 메타 정보 및 기본 코드 적용 버튼 */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span
                     className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${
                       LEVEL_BADGE_STYLES[selectedProblem.level] || LEVEL_BADGE_STYLES[1]
@@ -213,6 +287,12 @@ export default function ProblemPanel({
                     Lv.{selectedProblem.level}
                   </span>
                   <span className="text-xs text-slate-400">{selectedProblem.category}</span>
+                  {solvedSet.has(selectedProblem.id) && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>해결 완료</span>
+                    </span>
+                  )}
                 </div>
                 <h2 className="text-base md:text-lg font-bold text-slate-100">
                   {selectedProblem.title}
