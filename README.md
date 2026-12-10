@@ -60,7 +60,7 @@ fold-ide-web/
 │   ├── INFRA_AND_DEPLOYMENT.md       # S3/CloudFront 배포, GitHub Secrets, EC2 SSH 및 DuckDNS 설정 가이드
 │   ├── TROUBLESHOOTING.md            # 운영 중 발생한 인프라/캐시/보안 장애 원인 분석 및 해결 기록
 │   ├── COLLABORATION_GUIDE.md        # 로컬 개발 환경 구축(.env.example), 브랜치 전략 및 커밋 컨벤션
-│   └── CHANGELOG.md                  # v1.0 ~ v1.9 버전별 전체 상세 변경 이력 (원문 보존)
+│   └── CHANGELOG.md                  # v1.0 ~ v2.0 버전별 전체 상세 변경 이력 (원문 보존)
 ├── supabase/
 │   └── schema.sql                    # 정규화 테이블(profiles, languages, code_files, code_contents, solved_problems) 및 RLS SQL
 ├── dist/                             # 프로덕션 빌드 산출물 폴더 (S3 업로드 대상, Git 추적 제외)
@@ -102,9 +102,9 @@ fold-ide-web/
 | **[4. 인프라 운영 및 자동 배포 가이드 (`docs/INFRA_AND_DEPLOYMENT.md`)](./docs/INFRA_AND_DEPLOYMENT.md)** | AWS S3 정적 호스팅 및 버킷 정책 JSON, GitHub Actions 6대 Secrets 설정, CloudFront 24시간 캐시 정책 및 무효화(`/*`), EC2 SSH 접속 및 DuckDNS(`~/duckdns.sh`, `crontab`) 유동 IP 자동 갱신 전 과정 |
 | **[5. 트러블슈팅 기록 (`docs/TROUBLESHOOTING.md`)](./docs/TROUBLESHOOTING.md)** | CloudFront 24시간 캐시 미반영(쿼리스트링 무시), EC2 OFF 무한 대기, 유동 IP 단절, Supabase 일시 중지, Git 히스토리/DB 보안 이슈 해결 기록 |
 | **[6. 공동작업 및 로컬 개발 가이드 (`docs/COLLABORATION_GUIDE.md`)](./docs/COLLABORATION_GUIDE.md)** | 팀원용 로컬 설치 절차(`.env.example` → `.env`), 스크립트 실행법, 브랜치 전략(`main`, `feat/*`, `fix/*`) 및 커밋 메시지 컨벤션 |
-| **[7. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v1.9`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
+| **[7. 버전별 상세 변경 이력 (`docs/CHANGELOG.md`)](./docs/CHANGELOG.md)** | 초기 `v1.0`부터 `v2.0`까지 수정 전후 비교(기존 vs 변경), 문제 배경 및 해결 방법이 모두 포함된 전체 이력 문서 |
 | **[8. Solvexa-HQ 전체 플랫폼 메인 허브 (`solvexa-platform`)](https://github.com/Solvexa-HQ/solvexa-platform)** | 그룹의 메인 진입점 레포지토리 (Phase 1 Web IDE + Phase 2 백엔드 인프라 + Phase 3 채점 설계 안내) |
-| **[9. Phase 2 백엔드 실행 서버 & 인프라 (`cloud-ide-backend`)](https://github.com/Solvexa-HQ/cloud-ide-backend)** | AWS EC2 FastAPI WAS, 4개 언어 비루트 Docker 샌드박스, 깡통 서버 A-to-Z 구축 가이드 레포지토리 |
+| **[9. Phase 2 백엔드 실행 서버 & 인프라 (`cloud-ide-backend`)](https://github.com/Solvexa-HQ/cloud-ide-backend)** | Redis FIFO 큐 + 독립 Sandbox Worker, EC2 자원 다이어트(91MB) 및 멀티 프로젝트 Nginx 라우팅 가이드 레포지토리 |
 | **[10. Phase 3 코딩 검증 프로세스 설계 (`code-judge-engine`)](https://github.com/Solvexa-HQ/code-judge-engine)** | Stage 1 기초 채점 → Stage 2 테스트 하네스 → Stage 3 비동기 채점 큐 아키텍처·판정 기준 설계 문서 레포지토리 |
 
 ---
@@ -133,7 +133,8 @@ npm run dev
 
 > 각 버전의 수정 전/후 상세 비교와 설정 코드는 **[`docs/CHANGELOG.md`](./docs/CHANGELOG.md)** 에서 확인하실 수 있습니다.
 
-- **v1.9 (현재 버전)**: **Phase 3 Stage 1 기초 채점 기능 적용** — 20개 문제별 **`예제 채점`** 원클릭 PASS/FAIL 비교 리포트(`src/utils/judgeEvaluator.js`), 풀이 완료(✅) 배지·해결률 진행 바(로컬 + `solved_problems` 테이블) 구현 및 **Phase 3 설계 문서 레포지토리([`Solvexa-HQ/code-judge-engine`](https://github.com/Solvexa-HQ/code-judge-engine))** 구축
+- **v2.0 (현재 버전)**: **Redis Queue + 비동기 Worker 연동** (`POST /api/jobs` 제출 + `GET /api/jobs/{id}` 실시간 폴링·대기 순번 `#N` 표시·대기열 포화 `503` 안내), EC2 자원 다이어트(상주 RAM 91MB) 및 멀티 프로젝트 Nginx 라우팅 가이드([`cloud-ide-backend`](https://github.com/Solvexa-HQ/cloud-ide-backend/blob/main/docs/MULTI_PROJECT_NGINX_GUIDE.md)) 완성
+- **v1.9**: **Phase 3 Stage 1 기초 채점 기능 적용** — 20개 문제별 **`예제 채점`** 원클릭 PASS/FAIL 비교 리포트(`src/utils/judgeEvaluator.js`), 풀이 완료(✅) 배지·해결률 진행 바(로컬 + `solved_problems` 테이블) 구현 및 **Phase 3 설계 문서 레포지토리([`Solvexa-HQ/code-judge-engine`](https://github.com/Solvexa-HQ/code-judge-engine))** 구축
 - **v1.8**: 표준 입력(**`stdin` 탭**) 지원, 실행 완료 시 **상태 배지(성공/오류/시간 초과) 및 실행 시간(`ms`)**·지우기 버튼 추가, EC2 백엔드 실행 서버 및 Docker 인프라를 **Phase 2 레포지토리([`Solvexa-HQ/cloud-ide-backend`](https://github.com/Solvexa-HQ/cloud-ide-backend))**로 정식 분리하고 그룹 메인 허브 재편
 - **v1.7**: 전 계층(Frontend · Supabase DB · EC2 WAS · Docker Sandbox) 보안 하드닝 적용 — 백엔드 Supabase JWT 검증(`401`), Rate Limit(`429`), Command Injection 원천 차단(`CODE_B64` 환경변수 전달), 비루트(`65534:65534`)+읽기전용+`cap_drop ALL` 샌드박스, DB `CHECK` 제약(용량/경로순회/Null Byte 차단) 및 [`docs/SECURITY.md`](./docs/SECURITY.md) 문서화
 - **v1.6.1**: 코딩테스트 문제 풀을 기존 4종 → **총 20종(Lv.1 8문제 / Lv.2 7문제 / Lv.3 5문제)**으로 대폭 확장(4개 언어별 풀이 스켈레톤 코드 제공)하고 문제 패널에 난이도별 문제 수 집계·검색어 초기화·이전/다음 문제 빠른 탐색 기능 추가

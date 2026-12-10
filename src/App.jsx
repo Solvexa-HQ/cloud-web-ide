@@ -460,7 +460,7 @@ export default function App() {
     setConsoleTab('output');
     setJudgeReport(null);
     setExecMeta(null);
-    setOutput(judgeMode ? `#${selectedProblem.id} 예제 테스트 케이스 채점 중...` : '컨테이너 샌드박스에서 실행 중...');
+    setOutput(judgeMode ? `#${selectedProblem.id} 예제 테스트를 실행 대기열에 등록 중...` : '실행 대기열(Redis Queue)에 작업 등록 중...');
 
     // 현재 로그인 세션의 JWT 액세스 토큰 추출 (백엔드 EC2 서버의 비인가 실행 차단 검증용)
     const { data: { session } } = await supabase.auth.getSession();
@@ -472,13 +472,14 @@ export default function App() {
       return;
     }
 
-    // EC2 서버가 꺼져 있을 때 무한 대기를 방지하기 위한 타임아웃 설정 (Java/Kotlin 컴파일 시간을 고려해 15초 적용)
+    // EC2 서버가 꺼져 있을 때 무한 대기를 방지하기 위한 요청 타임아웃 설정
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    const submitTimeoutId = setTimeout(() => controller.abort(), 10000);
     const clientStart = performance.now();
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/execute`, {
+      // 1단계: 비동기 작업 제출 (POST /api/jobs -> 202 Accepted + job_id, queue_position)
+      const submitRes = await fetch(`${API_BASE_URL}/api/jobs`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -487,52 +488,127 @@ export default function App() {
         body: JSON.stringify({ language, code, stdin: judgeMode ? '' : stdinInput }),
         signal: controller.signal,
       });
+      clearTimeout(submitTimeoutId);
 
-      const fallbackMs = Math.round(performance.now() - clientStart);
-      let data = {};
+      let submitData = {};
       try {
-        data = await res.json();
+        submitData = await submitRes.json();
       } catch {
-        data = {};
+        submitData = {};
       }
 
-      if (!res.ok) {
-        setExecMeta({ status: 'error', exitCode: res.status, timeMs: fallbackMs });
-        if (res.status === 401) {
+      if (!submitRes.ok) {
+        const fallbackMs = Math.round(performance.now() - clientStart);
+        setExecMeta({ status: 'error', exitCode: submitRes.status, timeMs: fallbackMs });
+        if (submitRes.status === 401) {
           setOutput('인증 실패: 로그인 세션이 만료되었거나 유효하지 않습니다. 다시 로그인해주세요.');
-        } else if (res.status === 413) {
-          setOutput(`보안 제한: ${data.detail || '입력 크기가 허용 한도를 초과했습니다.'}`);
-        } else if (res.status === 429) {
-          setOutput(`요청 제한: ${data.detail || '잠시 후 다시 시도해주세요.'}`);
-        } else if (res.status >= 502 && res.status <= 504) {
+        } else if (submitRes.status === 413) {
+          setOutput(`보안 제한: ${submitData.detail || '입력 크기가 허용 한도를 초과했습니다.'}`);
+        } else if (submitRes.status === 429) {
+          setOutput(`요청 제한: ${submitData.detail || '잠시 후 다시 시도해주세요.'}`);
+        } else if (submitRes.status === 503) {
+          setOutput(`대기열 혼잡: ${submitData.detail || '현재 실행 대기열이 가득 찼습니다. 잠시 후 다시 시도해주세요.'}`);
+        } else if (submitRes.status >= 502 && submitRes.status <= 504) {
           setOutput('서버가 비활성화되었거나 인터넷 연결이 불안정합니다. (EC2 서버가 꺼져 있을 수 있습니다)');
         } else {
-          setOutput(`Error: ${data.detail || '서버 오류 발생'}`);
+          setOutput(`Error: ${submitData.detail || '서버 오류 발생'}`);
+        }
+        return;
+      }
+
+      const jobId = submitData.job_id;
+      const initialPos = submitData.queue_position || 1;
+      setOutput(
+        initialPos > 1
+          ? `실행 대기열(Redis Queue) 대기 중... (현재 대기 순번: #${initialPos})`
+          : '격리 샌드박스 워커에서 코드 실행 중...'
+      );
+
+      // 2단계: 작업 완료될 때까지 상태 폴링 (GET /api/jobs/{job_id}, 최대 25초)
+      const maxPollMs = 25000;
+      let finalData = null;
+
+      while (performance.now() - clientStart < maxPollMs) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+
+        const pollController = new AbortController();
+        const pollTimeoutId = setTimeout(() => pollController.abort(), 6000);
+        let pollRes;
+        try {
+          pollRes = await fetch(`${API_BASE_URL}/api/jobs/${jobId}`, {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+            signal: pollController.signal,
+          });
+        } finally {
+          clearTimeout(pollTimeoutId);
+        }
+
+        let pollData = {};
+        try {
+          pollData = await pollRes.json();
+        } catch {
+          pollData = {};
+        }
+
+        if (!pollRes.ok) {
+          const fallbackMs = Math.round(performance.now() - clientStart);
+          setExecMeta({ status: 'error', exitCode: pollRes.status, timeMs: fallbackMs });
+          setOutput(`Error: ${pollData.detail || '작업 상태 조회 중 오류가 발생했습니다.'}`);
+          return;
+        }
+
+        if (pollData.status === 'queued') {
+          const pos = pollData.queue_position || 1;
+          setOutput(`실행 대기열(Redis Queue) 대기 중... (현재 대기 순번: #${pos})`);
+          continue;
+        }
+
+        if (pollData.status === 'running') {
+          setOutput(
+            judgeMode
+              ? `#${selectedProblem.id} 격리 샌드박스 워커에서 예제 실행 중...`
+              : '격리 샌드박스 워커에서 코드 실행 중...'
+          );
+          continue;
+        }
+
+        finalData = pollData;
+        break;
+      }
+
+      const fallbackMs = Math.round(performance.now() - clientStart);
+      if (!finalData) {
+        setExecMeta({ status: 'timeout', exitCode: 124, timeMs: fallbackMs });
+        setOutput('요청 시간이 초과되었습니다. 대기열이 혼잡하거나 코드 실행 시간이 길어 중단되었습니다.');
+        return;
+      }
+
+      const exitCode = typeof finalData.exit_code === 'number' ? finalData.exit_code : 0;
+      const timeMs = typeof finalData.execution_time_ms === 'number' ? finalData.execution_time_ms : fallbackMs;
+      const rawOut = finalData.output || '';
+
+      if (judgeMode && selectedProblem) {
+        const report = evaluateProblemOutput(selectedProblem, rawOut, exitCode);
+        setJudgeReport(report);
+        setOutput(rawOut || '(출력값 없음)');
+        if (exitCode === 124) {
+          setExecMeta({ status: 'timeout', exitCode: 124, timeMs });
+        } else if (report.allPassed) {
+          setExecMeta({ status: 'success', exitCode: 0, timeMs });
+          markProblemSolved(selectedProblem.id, language);
+        } else {
+          setExecMeta({ status: 'error', exitCode, timeMs });
         }
       } else {
-        const exitCode = typeof data.exit_code === 'number' ? data.exit_code : 0;
-        const timeMs = typeof data.execution_time_ms === 'number' ? data.execution_time_ms : fallbackMs;
-        const rawOut = data.output || '';
-
-        if (judgeMode && selectedProblem) {
-          const report = evaluateProblemOutput(selectedProblem, rawOut, exitCode);
-          setJudgeReport(report);
-          setOutput(rawOut || '(출력값 없음)');
-          if (exitCode === 124) {
-            setExecMeta({ status: 'timeout', exitCode: 124, timeMs });
-          } else if (report.allPassed) {
-            setExecMeta({ status: 'success', exitCode: 0, timeMs });
-            markProblemSolved(selectedProblem.id, language);
-          } else {
-            setExecMeta({ status: 'error', exitCode, timeMs });
-          }
-        } else {
-          const status = exitCode === 0 ? 'success' : exitCode === 124 ? 'timeout' : 'error';
-          setExecMeta({ status, exitCode, timeMs });
-          setOutput(rawOut || '(출력값 없음)');
-        }
+        const status = exitCode === 0 ? 'success' : exitCode === 124 ? 'timeout' : 'error';
+        setExecMeta({ status, exitCode, timeMs });
+        setOutput(rawOut || '(출력값 없음)');
       }
     } catch (error) {
+      clearTimeout(submitTimeoutId);
       const fallbackMs = Math.round(performance.now() - clientStart);
       if (error.name === 'AbortError') {
         setExecMeta({ status: 'timeout', exitCode: 124, timeMs: fallbackMs });
@@ -542,7 +618,6 @@ export default function App() {
         setOutput('서버가 비활성화되었거나 인터넷 연결이 불안정합니다.\n(EC2 서버가 꺼져 있는지 확인하세요)');
       }
     } finally {
-      clearTimeout(timeoutId);
       setIsRunning(false);
     }
   }, [user, isRunning, language, code, stdinInput, selectedProblem, markProblemSolved]);

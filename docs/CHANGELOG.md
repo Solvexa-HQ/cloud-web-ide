@@ -6,7 +6,21 @@
 
 ---
 
-## v1.9 (현재 버전)
+## v2.0 (현재 버전)
+기존 **v1.9** 기준 **대량 동시 요청 제어를 위한 Redis FIFO Queue + 비동기 Worker 아키텍처 전환 및 프론트엔드 실시간 대기 순번 폴링 UI**가 반영되었습니다.
+
+1. **프론트엔드 비동기 Job 제출·폴링 및 대기열 혼잡(`503`) 대응 (`src/App.jsx`)**
+   - 코드 실행 및 예제 채점 요청을 기존 동기 방식(`POST /api/execute`)에서 비동기 큐 방식(`POST /api/jobs` → `202 Accepted` → `GET /api/jobs/{job_id}` 350ms 폴링)으로 전환.
+   - 작업이 대기열에 있을 때 콘솔에 **`실행 대기열(Redis Queue) 대기 중... (현재 대기 순번: #N)`**, 실행이 시작되면 **`격리 샌드박스 워커에서 코드 실행 중...`** 상태를 실시간 표시.
+   - 대기열 상한(`MAX_QUEUE_SIZE=20`) 초과로 `503 Service Unavailable` 수신 시 명확한 혼잡 안내 메시지 출력.
+
+2. **Phase 2 백엔드(`cloud-ide-backend v2.0`) 자원 다이어트 및 멀티 프로젝트 인프라 설계 완료**
+   - `redis:7-alpine` + 독립 `worker` 컨테이너 분리, API 게이트웨이(`was`)의 Docker 소켓 제거(보안 격리 강화), 중복 `ide-duckdns` 컨테이너 제거 및 전 컨테이너 `mem_limit` 상한 적용(실측 상주 RAM 합계 91.3MB).
+   - 단일 프리티어 EC2에서 복수 프로젝트를 0원으로 공존시키기 위한 [`docs/MULTI_PROJECT_NGINX_GUIDE.md`](https://github.com/Solvexa-HQ/cloud-ide-backend/blob/main/docs/MULTI_PROJECT_NGINX_GUIDE.md) 작성.
+
+---
+
+## v1.9
 기존 **v1.8** 기준 **Phase 3 Stage 1 기초 채점(원클릭 예제 PASS/FAIL 검증), 풀이 완료(✅) 기록 및 해결률 UI, 그리고 Phase 3 채점 설계 문서 전용 레포지토리(`Solvexa-HQ/code-judge-engine`) 구축**이 반영되었습니다.
 
 1. **원클릭 예제 채점 및 PASS/FAIL 리포트 UI 구현 (`src/utils/judgeEvaluator.js`, `src/App.jsx`, `src/data/sampleProblems.js`)**
